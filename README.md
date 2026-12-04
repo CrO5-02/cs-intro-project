@@ -11,6 +11,12 @@
 - **电路可视化**：根据表达式自动生成对应的逻辑门电路示意图。
 - **交互式真值表**：提供输入控件，实时计算并高亮显示当前输入对应的真值表行。
 - **图形用户界面**：基于 Tkinter 构建，无需复杂的配置即可运行。
+- ###运行成果展示<img width="1707" height="1280" alt="340b85ea02a05b0c6b664637544603db" src="https://github.com/user-attachments/assets/e61945a4-cf73-439b-b1df-67eb5b4f02d4" />
+<img width="1707" height="1280" alt="ceda4f7ff13c2f5cac2b0a0dbc952426" src="https://github.com/user-attachments/assets/55ace86d-1a1b-4c6e-b977-fb69c37459a7" />
+<img width="1707" height="1280" alt="812a32e7a50d47ec953bbd1be43a50cb" src="https://github.com/user-attachments/assets/79df6698-629c-4ae4-8e0b-e4df4b74253e" />
+<img width="1707" height="1280" alt="30af590283fdd1db5088b598c31d0647" src="https://github.com/user-attachments/assets/d4bd0638-6139-42fd-b4f1-0fbe5516fa18" />
+<img width="1707" height="1280" alt="b3374ed39379743088c8217eeb714ad3" src="https://github.com/user-attachments/assets/9c9fda01-2c21-4021-849d-470f1f68efa5" />
+
 
 ---
 
