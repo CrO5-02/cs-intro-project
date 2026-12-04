@@ -52,3 +52,21 @@
 
    ```bash
    python app.py
+
+## 环境要求
+* Python 3.10+ 
+
+## 如何运行测试
+在项目根目录下执行以下命令运行单元测试：
+```bash
+python -m unittest discover tests
+
+## 贡献者分工
+* **成员1（组长程千诚）**：项目统筹、Git管理与模块合并。
+* **成员2**：编写表达式解析器（`expr_parser.py`）。
+* **成员3**：求值与真值表逻辑（`evaluator.py`）。
+* **成员4**：电路绘制与信号显示（`circuit_view.py`）。
+* **成员5**：测试与交付，编写 README、测试用例与验收。
+* **成员6**：主窗口构建与交互（`app.py`）。
+## 许可声明
+本项目基于 MIT License 开源，仅供学习与交流使用。
