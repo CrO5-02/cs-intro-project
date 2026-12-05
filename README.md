@@ -1,54 +1,50 @@
 # 逻辑门电路与真值表联动演示器
 
-##  项目简介
+输入逻辑表达式即可生成门电路图和完整真值表。改变输入开关时，连线上的 0/1、各门输出、输出灯和真值表高亮行会同步更新。也可以点击表格中的一行，反向设置输入。
 
-**《逻辑门电路与真值表联动演示器》** 是一个基于 Python 3 和 Tkinter 开发的交互式教育工具，旨在为大学计算机导论课程提供直观的数字化逻辑演示。
+![界面参考。默认三级电路的输入为 100，求值结果为 1。](images/app_preview.png)
 
-本项目允许用户输入自定义的逻辑表达式（例如 `A & B | C`），系统将自动解析并生成对应的逻辑门电路图。同时，程序提供了一个交互面板，用户可以通过操作输入开关（Toggle Switches）来改变输入变量的状态。右侧的真值表区域会实时联动更新，展示不同输入组合下的逻辑输出结果。
+[早期版本的运行截图](https://github.com/CrO5-02/cs-intro-project/blob/c0c4e80a8d58897c2ffb10378d843f8ddac79f91/README.md)
 
-### 核心功能
-- **表达式解析**：支持常见的逻辑运算符（与 `&`、或 `|`、非 `!` 等）。
-- **电路可视化**：根据表达式自动生成对应的逻辑门电路示意图。
-- **交互式真值表**：提供输入控件，实时计算并高亮显示当前输入对应的真值表行。
-- **图形用户界面**：基于 Tkinter 构建，无需复杂的配置即可运行。
-- ###运行成果展示<img width="1707" height="1280" alt="340b85ea02a05b0c6b664637544603db" src="https://github.com/user-attachments/assets/e61945a4-cf73-439b-b1df-67eb5b4f02d4" />
-<img width="1707" height="1280" alt="ceda4f7ff13c2f5cac2b0a0dbc952426" src="https://github.com/user-attachments/assets/55ace86d-1a1b-4c6e-b977-fb69c37459a7" />
-<img width="1707" height="1280" alt="812a32e7a50d47ec953bbd1be43a50cb" src="https://github.com/user-attachments/assets/79df6698-629c-4ae4-8e0b-e4df4b74253e" />
-<img width="1707" height="1280" alt="30af590283fdd1db5088b598c31d0647" src="https://github.com/user-attachments/assets/d4bd0638-6139-42fd-b4f1-0fbe5516fa18" />
-<img width="1707" height="1280" alt="b3374ed39379743088c8217eeb714ad3" src="https://github.com/user-attachments/assets/9c9fda01-2c21-4021-849d-470f1f68efa5" />
+## 运行
 
+需要 Python 3.10 或以上版本及 Tkinter，无需安装第三方包。可以用 `python -m tkinter` 检查当前 Python 能否打开 Tk 窗口。在项目目录运行以下命令。
 
----
+```powershell
+python app.py
+```
 
-## ️ 环境要求
+在 Debian 或 Ubuntu 上，如果缺少 Tkinter，可以安装系统包 `python3-tk`。
 
-在运行本项目之前，请确保您的计算机满足以下环境要求：
+## 操作
 
-- **操作系统**：Windows / macOS / Linux
-- **Python 版本**：Python 3.8 或更高版本
-- **依赖库**：
-    - `tkinter`：Python 的标准 GUI 库（通常随 Python 默认安装）。
-    - （可选）如果您使用了第三方绘图库或解析库，请在此处列出，例如 `matplotlib` 或 `pyparsing`。
+1. 输入表达式并按 Enter，或点击「生成电路」。也可从「预设」选择例题。
+2. 默认例题为 `(A & !B) | C`。先将 A 切到 1，再将 B 切到 1，观察输出由 1 变为 0。
+3. 点击真值表的 `111` 行，观察 C 切到 1，输出灯重新点亮。
+4. 载入「五输入电路」，对照真值表中 `11100` 和 `11101` 的输出。点击「输入归零」可以把当前输入全部清零。
 
-> **注意**：如果您在 Linux 系统上运行，可能需要手动安装 Tkinter：
-> ```bash
-> sudo apt-get install python3-tk
-> ```
+点击圆角滑钮可在 0 和 1 之间切换，也可用 Tab 聚焦后按空格。窗口较窄时，点击上方的「门电路」或「真值表」切换视图。生成电路后，整张图会自动适应画布。在图上滚动鼠标滚轮，或用右上角的「＋」「−」等比缩放整张图。放大到画布能容纳的最大尺寸后停止，点「适应窗口」恢复默认大小。
 
----
+表达式可使用 A 至 E，最多 64 个字符和 8 个门。支持 `!A`、`A & B`、`A | B`、`NAND(A, B)`、`NOR(A, B)`、`XOR(A, B)` 和 `XNOR(A, B)`，可加括号或嵌套门调用。优先级从高到低为 `!`、`&`、`|`。输入错误时，修改输入框中的草稿即可，当前电路可以继续操作。
 
-##  如何运行项目
+重复变量在不同位置以同名端点显示，并由同一个输入开关控制。
 
-请按照以下步骤在本地启动应用程序：
+## 测试
 
-1. **获取代码**
-   克隆或下载本项目代码到您的本地机器。
+```powershell
+python -m unittest discover -s tests
+```
 
-2. **打开终端/命令行**
-   进入项目根目录（即 `app.py` 所在的目录）。
+测试包含解析、真值表和桌面交互。需要图形桌面才能执行 Tkinter 交互测试。
 
-3. **启动程序**
-   执行以下命令启动主程序：
+## 项目结构
 
-   ```bash
-   python app.py
+| 文件 | 职责 |
+| --- | --- |
+| `expr_parser.py` | 解析表达式，生成按依赖排序的门电路。 |
+| `evaluator.py` | 计算各级信号和真值表。 |
+| `circuit_view.py` | 绘制门、连线、信号和输出灯。 |
+| `app.py` | 管理预设、输入开关、真值表与求值步骤。 |
+| `tests/` | 验证逻辑模块和窗口联动。 |
+
+[项目需求与设计及团队分工](https://github.com/CrO5-02/cs-intro-project/pull/1)
