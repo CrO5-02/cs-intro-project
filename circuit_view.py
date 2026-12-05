@@ -2,7 +2,6 @@
 
 import math
 import tkinter as tk
-from collections import defaultdict
 from tkinter import ttk
 
 from evaluator import Evaluation
@@ -18,6 +17,17 @@ GATE_NAMES = {
     "XOR": "异或门",
     "XNOR": "同或门",
 }
+# 仅门体使用浅色填充；信号线和数字仍由 HIGH / LOW 区分。
+GATE_FILLS = {
+    "AND": "#dceafe",
+    "OR": "#dcf3e8",
+    "NOT": "#eee3fa",
+    "NAND": "#fbe9cb",
+    "NOR": "#ffe4e5",
+    "XOR": "#d9f1f4",
+    "XNOR": "#ede9fc",
+}
+
 HIGH = "#1558cf"
 LOW = "#465c77"
 INK = "#15283f"
@@ -29,6 +39,7 @@ ROW_HEIGHT = 80
 INPUT_X = 46
 FIRST_GATE_X = 163
 TEXT_PIXELS = 13
+GATE_INNER_PIXELS = 11
 ZOOM_STEP = 1.25
 INITIAL_FIT_RATIO = 0.9
 
@@ -92,6 +103,8 @@ class CircuitView(ttk.Frame):
         size = -max(1, round(TEXT_PIXELS * scale))
         self.canvas.itemconfigure("gate_text", font=(self.label_font[0], size, "bold"))
         self.canvas.itemconfigure("signal_text", font=(self.signal_font[0], size, "bold"))
+        inner_size = -max(1, round(GATE_INNER_PIXELS * scale))
+        self.canvas.itemconfigure("gate_inner_text", font=(self.label_font[0], inner_size, "bold"))
         for item, stroke in self._strokes.items():
             self.canvas.itemconfigure(item, width=max(0.7, stroke * scale))
 
@@ -107,59 +120,81 @@ class CircuitView(ttk.Frame):
 
     def draw(self, circuit: Circuit) -> None:
         self.canvas.delete("all")
-        depths = {name: 0 for name in circuit.variables}
-        layers = defaultdict(list)
-        for gate in circuit.gates:
-            depth = 1 + max(depths[source] for source in gate.inputs)
-            depths[gate.id] = depth
-            layers[depth].append(gate)
+        # 按表达式的输入顺序给每棵子树分配独立的纵向区域。
+        # 重复变量必要时显示多个同名输入端，但仍然只对应同一个开关。
+        gates = {gate.id: gate for gate in circuit.gates}
+        terminals = []
+        placements = []
+        next_row = 0
 
-        row_count = max(len(circuit.variables), max(map(len, layers.values()), default=0))
-        height = max(250, ROW_HEIGHT * row_count + 24)
-        positions = {
-            name: (INPUT_X, round(height * (index + 1) / (len(circuit.variables) + 1)))
-            for index, name in enumerate(circuit.variables)
-        }
-        pins = defaultdict(lambda: defaultdict(list))
-        for depth, gates in layers.items():
-            ranked = sorted(
-                ((sum(positions[source][1] for source in gate.inputs) / len(gate.inputs), index, gate)
-                 for index, gate in enumerate(gates)),
-                key=lambda placement: placement[:2],
-            )
-            next_y = 45
-            for index, (preferred, _, gate) in enumerate(ranked):
-                max_y = height - 45 - (len(ranked) - index - 1) * ROW_HEIGHT
-                y = max(next_y, min(round(preferred), max_y))
-                x = _column_x(depth)
-                positions[gate.id] = (x, y)
-                pin_offset = {
-                    "AND": -37, "NAND": -37, "NOT": -34,
-                    "OR": -29, "NOR": -29, "XOR": -37, "XNOR": -37,
-                }[gate.kind]
-                pin_heights = (y,) if gate.kind == "NOT" else (y - 15, y + 15)
-                for source, pin_y in zip(gate.inputs, pin_heights):
-                    pins[source][depth].append((x + pin_offset, pin_y))
-                next_y = y + ROW_HEIGHT
+        def terminal(signal):
+            nonlocal next_row
+            y = 45 + next_row * ROW_HEIGHT
+            next_row += 1
+            point = (INPUT_X, y)
+            terminals.append((signal, point))
+            return signal, point, 0
 
-        output_depth = depths[circuit.output] + 1
-        lamp_x = _column_x(output_depth)
-        lamp_y = positions[circuit.output][1]
-        pins[circuit.output][output_depth].append((lamp_x - 17, lamp_y))
+        def place(signal):
+            gate = gates.get(signal)
+            if gate is None:
+                return terminal(signal)
+            # 同一个变量直接接入同门两个引脚时，可以画成真正的分支。
+            shared = len(gate.inputs) == 2 and gate.inputs[0] == gate.inputs[1] and gate.inputs[0] not in gates
+            if shared:
+                branch = terminal(gate.inputs[0])
+                children = [branch, branch]
+            else:
+                children = [place(child) for child in gate.inputs]
+            depth = max(child[2] for child in children) + 1
+            x = _column_x(depth)
+            y = round(sum(child[1][1] for child in children) / len(children))
+            placements.append((gate, x, y, children))
+            tip_offset = 37 if gate.kind == "NOT" else 46 if gate.kind in {"NAND", "NOR", "XNOR"} else 35
+            return signal, (x + tip_offset, y), depth
 
-        origins = dict(positions)
-        for gate in circuit.gates:
-            x, y = positions[gate.id]
-            offset = 37 if gate.kind == "NOT" else 46 if gate.kind in {"NAND", "NOR", "XNOR"} else 35
-            origins[gate.id] = (x + offset, y)
-        self._draw_wires(pins, depths, positions, origins, layers, height)
+        output, output_point, depth = place(circuit.output)
+        lamp_x, lamp_y = _column_x(depth + 1), output_point[1]
+        self._paint_wire(output, [(output_point, (lamp_x - 17, lamp_y))])
+        self._signal_label(output, output_point[0] + 4, lamp_y - 12)
 
-        for name in circuit.variables:
-            x, y = positions[name]
+        for gate, x, y, children in placements:
+            pin_offset = {
+                "AND": -37, "NAND": -37, "NOT": -34,
+                "OR": -29, "NOR": -29, "XOR": -37, "XNOR": -37,
+            }[gate.kind]
+            pin_x = x + pin_offset
+            track_x = pin_x - 32
+            pin_heights = (y,) if gate.kind == "NOT" else (y - 15, y + 15)
+            if len(children) == 2 and children[0] == children[1]:
+                source, (source_x, source_y), _ = children[0]
+                top, bottom = pin_heights
+                self._paint_wire(source, [
+                    ((source_x, source_y), (track_x, source_y)),
+                    ((track_x, top), (track_x, source_y)),
+                    ((track_x, source_y), (track_x, bottom)),
+                    ((track_x, top), (pin_x, top)),
+                    ((track_x, bottom), (pin_x, bottom)),
+                ])
+                self._gate_input_labels(source, track_x, pin_x, pin_heights)
+            else:
+                for (source, (source_x, source_y), child_depth), pin_y in zip(children, pin_heights):
+                    self._paint_wire(source, [
+                        ((source_x, source_y), (track_x, source_y)),
+                        ((track_x, source_y), (track_x, pin_y)),
+                        ((track_x, pin_y), (pin_x, pin_y)),
+                    ])
+                    if child_depth:
+                        self._signal_label(source, source_x + 4, source_y - 12)
+                    self._gate_input_labels(source, track_x, pin_x, (pin_y,))
+
+        for name, (x, y) in terminals:
             self.canvas.create_text(x - 15, y, text=name, font=self.label_font, fill=INK, tags=("gate_text",))
             self.canvas.create_oval(x - 4, y - 4, x + 4, y + 4, outline="", tags=(f"wire_{name}",))
-        for gate in circuit.gates:
-            self._draw_gate(gate.kind, *positions[gate.id])
+            if depth:
+                self._signal_label(name, x + 4, y - 12)
+        for gate, x, y, _ in placements:
+            self._draw_gate(gate.kind, x, y)
 
         self.canvas.create_oval(lamp_x - 17, lamp_y - 17, lamp_x + 17, lamp_y + 17,
                                 fill=PALE, width=2, tags=("lamp_border",))
@@ -188,64 +223,14 @@ class CircuitView(ttk.Frame):
         self.canvas.itemconfigure("lamp_light", fill=color)
         self.canvas.itemconfigure("lamp_label", fill=color, text=f"Y = {output} · {'亮' if output else '灭'}")
 
-    def _draw_wires(self, pins, depths, positions, origins, layers, height: int) -> None:
-        # 每个列间空隙给经过它的各个信号分配独立的竖向走线位置。
-        channels = defaultdict(set)
-        for source, targets in pins.items():
-            channels[depths[source] + 1].add(source)
-            for depth in targets:
-                channels[depth].add(source)
+    def _signal_label(self, signal, x, y):
+        self.canvas.create_text(x, y, anchor="w", text=f"{signal}=0", font=self.signal_font,
+                                tags=(f"label_{signal}", f"value_{signal}", "signal_text"))
 
-        tracks = {}
-        for depth, sources in channels.items():
-            start_x = _column_x(depth - 1) + (12 if depth == 1 else 50)
-            end_x = _column_x(depth) - 57
-            ordered = sorted(sources, key=lambda source: (origins[source][1], source))
-            for index, source in enumerate(ordered, 1):
-                tracks[depth, source] = start_x + (end_x - start_x) * index / (len(ordered) + 1)
-
-        detours = 0
-        used_heights = set()
-        labels = []
-        for source, targets in pins.items():
-            x, y = origins[source]
-            first_depth = depths[source] + 1
-            start_x = tracks[first_depth, source]
-            farthest = max(targets)
-            adjacent = targets.get(first_depth, [])
-            bypass_y = y
-            if farthest > first_depth:
-                intervening = (
-                    gate for depth in range(first_depth, farthest) for gate in layers.get(depth, ())
-                )
-                if y in used_heights or any(abs(positions[gate.id][1] - y) < 51 for gate in intervening):
-                    detours += 1
-                    bypass_y = height - 8 + 23 * detours
-                used_heights.add(bypass_y)
-
-            segments = [((x, y), (start_x, y))]
-            branch_heights = [y, bypass_y, *(pin_y for _, pin_y in adjacent)]
-            segments.append(((start_x, min(branch_heights)), (start_x, max(branch_heights))))
-            if farthest > first_depth:
-                segments.append(((start_x, bypass_y), (tracks[farthest, source], bypass_y)))
-            for depth, connections in targets.items():
-                track_x = tracks[depth, source]
-                if depth != first_depth:
-                    heights = [bypass_y, *(pin_y for _, pin_y in connections)]
-                    segments.append(((track_x, min(heights)), (track_x, max(heights))))
-                for pin_x, pin_y in connections:
-                    segments.append(((track_x, pin_y), (pin_x, pin_y)))
-                    if depth != first_depth or len(connections) > 1 or abs(pin_y - y) > 10:
-                        if pin_x - track_x >= 15:
-                            labels.append(((track_x + pin_x) / 2, pin_y - 11, source, False))
-            labels.append((x + 3, y - 12, source, True))
-            self._paint_wire(source, segments)
-
-        for x, y, source, full_label in labels:
-            tag = f"label_{source}" if full_label else f"bit_{source}"
-            self.canvas.create_text(x, y, anchor="w" if full_label else "center",
-                                    text=f"{source}=0" if full_label else "0", font=self.signal_font,
-                                    tags=(tag, f"value_{source}", "signal_text"))
+    def _gate_input_labels(self, signal, track_x, pin_x, pin_heights):
+        for y in pin_heights:
+            self.canvas.create_text((track_x + pin_x) / 2, y - 11, text="0", font=self.signal_font,
+                                    tags=(f"bit_{signal}", f"value_{signal}", "signal_text"))
 
     def _paint_wire(self, source, segments) -> None:
         tag = f"wire_{source}"
@@ -272,7 +257,7 @@ class CircuitView(ttk.Frame):
 
     def _draw_gate(self, kind: str, x: int, y: int) -> None:
         stroke = 1.8
-        shape = {"fill": PALE, "outline": OUTLINE, "width": stroke}
+        shape = {"fill": GATE_FILLS[kind], "outline": OUTLINE, "width": stroke}
         if kind == "NOT":
             self.canvas.create_polygon(x - 35, y - 24, x - 35, y + 24, x + 25, y, **shape)
         elif kind in {"AND", "NAND"}:
@@ -296,5 +281,9 @@ class CircuitView(ttk.Frame):
         if kind in {"NOT", "NAND", "NOR", "XNOR"}:
             tip = x + (25 if kind == "NOT" else 35)
             self.canvas.create_oval(tip, y - 6, tip + 12, y + 6, fill=WHITE, outline=OUTLINE, width=stroke)
-        self.canvas.create_text(x, y + 39, text=f"{GATE_NAMES[kind]} {kind}", fill=INK,
+        inner_x = x - 12 if kind == "NOT" else x + 2 if kind in {"OR", "NOR", "XOR", "XNOR"} else x - 2
+        self.canvas.create_text(inner_x, y, text=kind, fill=INK,
+                                font=(self.label_font[0], -GATE_INNER_PIXELS, "bold"),
+                                tags=("gate_inner_text",))
+        self.canvas.create_text(x, y + 39, text=GATE_NAMES[kind], fill=INK,
                                 font=self.label_font, tags=("gate_text",))
