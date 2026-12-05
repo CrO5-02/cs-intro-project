@@ -14,6 +14,8 @@
 python app.py
 ```
 
+Windows 用户也可双击 `启动演示器.cmd` 启动。该脚本会从项目目录调用 `python app.py`。
+
 在 Debian 或 Ubuntu 上，如果缺少 Tkinter，可以安装系统包 `python3-tk`。
 
 ## 操作
@@ -44,6 +46,7 @@ python -m unittest discover -s tests
 | `expr_parser.py` | 解析表达式，生成按依赖排序的门电路。 |
 | `evaluator.py` | 计算各级信号和真值表。 |
 | `circuit_view.py` | 绘制门、连线、信号和输出灯。 |
+| `gate_art.py` | 按显示尺寸绘制带抗锯齿的门符号和输出灯。 |
 | `app.py` | 管理预设、输入开关、真值表与求值步骤。 |
 | `tests/` | 验证逻辑模块和窗口联动。 |
 
