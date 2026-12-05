@@ -1,11 +1,11 @@
 """在 Tkinter 画布绘制电路，并单独刷新信号显示。"""
 
-import math
 import tkinter as tk
 from tkinter import ttk
 
 from evaluator import Evaluation
 from expr_parser import Circuit
+from gate_art import EXCLUSIVE_GATES, GATE_IMAGE_WIDTH, INVERTED_GATES, LAMP_IMAGE_WIDTH, gate_png, lamp_png
 
 
 GATE_NAMES = {
@@ -57,6 +57,11 @@ class CircuitView(ttk.Frame):
         self._scale = self._fit_scale = self._opening_scale = 1.0
         self._origin = (0.0, 0.0)
         self._strokes = {}
+        self._gate_symbols = []
+        self._gate_images = {}
+        self._gate_image_width = GATE_IMAGE_WIDTH
+        self._lamp_images = {}
+        self._lamp_output = 0
         self.canvas = tk.Canvas(self, background=WHITE, highlightthickness=0,
                                 width=round(290 * display_scale), height=round(148 * display_scale))
         self.canvas.pack(fill="both", expand=True)
@@ -100,6 +105,14 @@ class CircuitView(ttk.Frame):
         self.canvas.scale("all", 0, 0, ratio, ratio)
         self.canvas.move("all", origin[0] - self._origin[0] * ratio, origin[1] - self._origin[1] * ratio)
         self._scale, self._origin = scale, origin
+        # Canvas.scale 只移动图像锚点，因此按目标像素尺寸重新绘制符号和输出灯。
+        image_width = max(1, round(GATE_IMAGE_WIDTH * scale))
+        if self._gate_symbols and image_width != self._gate_image_width:
+            self._gate_image_width = image_width
+            self._gate_images.clear()
+            for item, kind in self._gate_symbols:
+                self.canvas.itemconfigure(item, image=self._gate_photo(kind))
+        self.canvas.itemconfigure("lamp_image", image=self._lamp_photo())
         size = -max(1, round(TEXT_PIXELS * scale))
         self.canvas.itemconfigure("gate_text", font=(self.label_font[0], size, "bold"))
         self.canvas.itemconfigure("signal_text", font=(self.signal_font[0], size, "bold"))
@@ -120,6 +133,12 @@ class CircuitView(ttk.Frame):
 
     def draw(self, circuit: Circuit) -> None:
         self.canvas.delete("all")
+        self._gate_symbols.clear()
+        self._gate_images.clear()
+        self._gate_image_width = GATE_IMAGE_WIDTH
+        self._scale = 1.0
+        self._origin = (0.0, 0.0)
+        self._lamp_output = 0
         # 按表达式的输入顺序给每棵子树分配独立的纵向区域。
         # 重复变量必要时显示多个同名输入端，但仍然只对应同一个开关。
         gates = {gate.id: gate for gate in circuit.gates}
@@ -196,17 +215,12 @@ class CircuitView(ttk.Frame):
         for gate, x, y, _ in placements:
             self._draw_gate(gate.kind, x, y)
 
-        self.canvas.create_oval(lamp_x - 17, lamp_y - 17, lamp_x + 17, lamp_y + 17,
-                                fill=PALE, width=2, tags=("lamp_border",))
-        self.canvas.create_oval(lamp_x - 8, lamp_y - 8, lamp_x + 8, lamp_y + 8,
-                                outline="", tags=("lamp_light",))
+        self.canvas.create_image(lamp_x, lamp_y, image=self._lamp_photo(), tags=("lamp_image",))
         self.canvas.create_text(lamp_x, lamp_y + 32, text="Y = 0 · 灭", font=self.label_font,
                                 tags=("lamp_label", "gate_text"))
-        self._scale = 1.0
-        self._origin = (0.0, 0.0)
         self._bounds = self.canvas.bbox("all")
         self._strokes = {item: float(self.canvas.itemcget(item, "width"))
-                         for item in self.canvas.find_all() if self.canvas.type(item) != "text"}
+                         for item in self.canvas.find_all() if self.canvas.type(item) in ("line", "oval")}
         self.fit()
 
     def update_signals(self, evaluation: Evaluation) -> None:
@@ -219,8 +233,8 @@ class CircuitView(ttk.Frame):
                 self.canvas.itemconfigure(f"bit_{signal}", text=str(value))
         output = evaluation.output
         color = HIGH if output else LOW
-        self.canvas.itemconfigure("lamp_border", outline=color, fill="#e8f0ff" if output else PALE)
-        self.canvas.itemconfigure("lamp_light", fill=color)
+        self._lamp_output = output
+        self.canvas.itemconfigure("lamp_image", image=self._lamp_photo())
         self.canvas.itemconfigure("lamp_label", fill=color, text=f"Y = {output} · {'亮' if output else '灭'}")
 
     def _signal_label(self, signal, x, y):
@@ -255,32 +269,29 @@ class CircuitView(ttk.Frame):
             if len(directions) >= 3:
                 self.canvas.create_oval(x - 3.5, y - 3.5, x + 3.5, y + 3.5, outline="", tags=(tag,))
 
+    def _lamp_photo(self):
+        width = max(1, round(LAMP_IMAGE_WIDTH * self._scale))
+        image = self._lamp_images.get(self._lamp_output)
+        if image is None or image.width() != width:
+            png = lamp_png(width, self._lamp_output, LOW, PALE)
+            image = tk.PhotoImage(master=self.canvas, data=png, format="png")
+            self._lamp_images[self._lamp_output] = image
+        return image
+
+    def _gate_photo(self, kind):
+        if kind not in self._gate_images:
+            png = gate_png(kind, self._gate_image_width, GATE_FILLS[kind], OUTLINE)
+            self._gate_images[kind] = tk.PhotoImage(master=self.canvas, data=png, format="png")
+        return self._gate_images[kind]
+
     def _draw_gate(self, kind: str, x: int, y: int) -> None:
-        stroke = 1.8
-        shape = {"fill": GATE_FILLS[kind], "outline": OUTLINE, "width": stroke}
-        if kind == "NOT":
-            self.canvas.create_polygon(x - 35, y - 24, x - 35, y + 24, x + 25, y, **shape)
-        elif kind in {"AND", "NAND"}:
-            points = [(x - 38, y - 25)]
-            points.extend((x + 8 + 27 * math.cos(angle), y + 25 * math.sin(angle))
-                          for angle in (math.pi * step / 16 for step in range(-8, 9)))
-            points.append((x - 38, y + 25))
-            self.canvas.create_polygon(points, **shape)
-        else:
-            self.canvas.create_polygon(
-                x - 39, y - 25, x - 4, y - 27, x + 22, y - 18, x + 35, y,
-                x + 22, y + 18, x - 4, y + 27, x - 39, y + 25,
-                x - 21, y + 13, x - 21, y - 13, x - 39, y - 25,
-                smooth="raw", splinesteps=20, **shape,
-            )
-            if kind in {"XOR", "XNOR"}:
-                self.canvas.create_line(
-                    x - 47, y + 25, x - 29, y + 13, x - 29, y - 13, x - 47, y - 25,
-                    smooth="raw", splinesteps=20, fill=OUTLINE, width=stroke,
-                )
-        if kind in {"NOT", "NAND", "NOR", "XNOR"}:
-            tip = x + (25 if kind == "NOT" else 35)
-            self.canvas.create_oval(tip, y - 6, tip + 12, y + 6, fill=WHITE, outline=OUTLINE, width=stroke)
+        tags = ["gate_symbol"]
+        if kind in EXCLUSIVE_GATES:
+            tags.append("gate_xor_arc")
+        if kind in INVERTED_GATES:
+            tags.append("gate_inversion")
+        item = self.canvas.create_image(x, y, image=self._gate_photo(kind), tags=tags)
+        self._gate_symbols.append((item, kind))
         inner_x = x - 12 if kind == "NOT" else x + 2 if kind in {"OR", "NOR", "XOR", "XNOR"} else x - 2
         self.canvas.create_text(inner_x, y, text=kind, fill=INK,
                                 font=(self.label_font[0], -GATE_INNER_PIXELS, "bold"),

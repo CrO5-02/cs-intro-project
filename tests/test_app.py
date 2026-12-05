@@ -3,6 +3,7 @@ import unittest
 
 from app import LogicGateApp, PRESETS
 from circuit_view import HIGH, LOW
+from gate_art import LAMP_LIT_CENTER
 
 
 class DesktopIntegrationTests(unittest.TestCase):
@@ -32,6 +33,12 @@ class DesktopIntegrationTests(unittest.TestCase):
         canvas = self.app.steps.canvas
         return [canvas.itemcget(item, "text") for item in canvas.find_withtag("step_formula")]
 
+    def lamp_center(self):
+        canvas = self.app.circuit_view.canvas
+        photo = canvas.itemcget("lamp_image", "image")
+        center = int(canvas.tk.call("image", "width", photo)) // 2
+        return tuple(map(int, canvas.tk.call(photo, "get", center, center)))
+
     def assert_circuit_fits(self):
         canvas = self.app.circuit_view.canvas
         x1, y1, x2, y2 = canvas.bbox("all")
@@ -47,6 +54,7 @@ class DesktopIntegrationTests(unittest.TestCase):
         canvas = self.app.circuit_view.canvas
         self.assert_circuit_fits()
         self.assertEqual(canvas.itemcget("lamp_label", "text"), "Y = 0 · 灭")
+        self.assertEqual(self.lamp_center(), tuple(bytes.fromhex(LOW[1:])))
         items = canvas.find_all()
         for index, row, signals in ((0, "100", (1, 1, 1)), (1, "110", (0, 0, 0))):
             switch = self.app.input_switches[index]
@@ -54,6 +62,9 @@ class DesktopIntegrationTests(unittest.TestCase):
             self.root.update()
             self.assertEqual(self.app.table.selection(), (row,))
             self.assertEqual(tuple(self.app.current_evaluation.gate_outputs.values()), signals)
+            self.assertEqual(canvas.itemcget("wire_Y", "fill"), HIGH if signals[-1] else LOW)
+            lamp_color = LAMP_LIT_CENTER if signals[-1] else LOW
+            self.assertEqual(self.lamp_center(), tuple(bytes.fromhex(lamp_color[1:])))
         self.click_row("111")
         self.assertEqual(self.app.current_inputs, (1, 1, 1))
         self.assertEqual([switch.value for switch in self.app.input_switches], [1, 1, 1])
@@ -117,9 +128,11 @@ class DesktopIntegrationTests(unittest.TestCase):
             with self.subTest(expression=expression):
                 self.generate(expression)
                 self.assertEqual(len(self.app.circuit.gates), 1)
-                untagged = [item for item in canvas.find_all() if not canvas.gettags(item)]
-                self.assertEqual(sum(canvas.type(item) == "oval" for item in untagged), int(bubble))
-                self.assertEqual(sum(canvas.type(item) == "line" for item in untagged), int(arc))
+                symbols = canvas.find_withtag("gate_symbol")
+                self.assertEqual(len(symbols), 1)
+                self.assertTrue(canvas.itemcget(symbols[0], "image"))
+                self.assertEqual(canvas.find_withtag("gate_inversion"), symbols if bubble else ())
+                self.assertEqual(canvas.find_withtag("gate_xor_arc"), symbols if arc else ())
                 self.assertEqual([self.app.table.item(row, "values")[-1]
                                   for row in self.app.table.get_children()], list(map(str, expected)))
                 self.click_row("01")
