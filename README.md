@@ -2,9 +2,11 @@
 
 输入逻辑表达式即可生成门电路图和完整真值表。改变输入开关时，连线上的 0/1、各门输出、输出灯和真值表高亮行会同步更新。也可以点击表格中的一行，反向设置输入。
 
-![界面参考。默认三级电路的输入为 100，求值结果为 1。](images/app_preview.png)
+![历史界面参考：输入为 100，求值结果为 1。](images/app_preview.png)
 
-[早期版本的运行截图](https://github.com/CrO5-02/cs-intro-project/blob/c0c4e80a8d58897c2ffb10378d843f8ddac79f91/README.md)
+现有参考图是旧版，灯颜色不代表当前版本。
+
+[其他早期运行截图](https://github.com/CrO5-02/cs-intro-project/blob/c0c4e80a8d58897c2ffb10378d843f8ddac79f91/README.md)
 
 ## 运行
 
@@ -51,3 +53,25 @@ python -m unittest discover -s tests
 | `tests/` | 验证逻辑模块和窗口联动。 |
 
 [项目需求与设计及团队分工](https://github.com/CrO5-02/cs-intro-project/pull/1)
+
+
+## Windows x64 下载
+
+[Windows x64 EXE 发布页（预发布）](https://github.com/CrO5-02/cs-intro-project/releases/tag/windows-c522b32)。在 Assets 中下载 `logic-gate-demo-windows-x64.exe`。如果不使用 EXE，按上面的源码方式启动。
+
+## 小组成员与分工
+
+| 成员 | 负责内容 |
+| --- | --- |
+| 程千城（组长） | 项目统筹、Git 管理与模块合并 |
+| 陈长昊 | 表达式解析；[PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 中独立实现的功能另有注明 |
+| 唐晨曦 | 逻辑求值与真值表 |
+| 李沅朴 | 电路绘制、走线优化 |
+| 张容川 | 测试、验收与交付文档 |
+| 庞子轩 | 主窗口与交互 |
+
+[项目验收记录](docs/验收记录.md) · [AI 协作记录](AI_Prompts_Log.md)
+
+## 许可
+
+小组许可待确认，本版本暂不声明 MIT。
