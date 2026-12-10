@@ -74,4 +74,4 @@ python -m unittest discover -s tests
 
 ## 许可
 
-小组许可待确认，本版本暂不声明 MIT。
+小组许可待确认，本作品只供课程学习交流
