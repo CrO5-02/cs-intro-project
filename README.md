@@ -50,7 +50,7 @@ python -m unittest discover -s tests
 | `app.py` | 管理预设、输入开关、真值表与求值步骤。 |
 | `tests/` | 验证逻辑模块和窗口联动。 |
 
-[项目需求与设计及团队分工](https://github.com/CrO5-02/cs-intro-project/pull/1)
+[项目需求与设计及团队分工](Project_Requirements_and_Design.md)
 
 
 ## Windows x64 下载
