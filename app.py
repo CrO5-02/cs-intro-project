@@ -4,6 +4,8 @@ import sys
 import tkinter as tk
 from tkinter import font, messagebox, ttk
 
+from gate_builder import GateBuilder, GateBuilderDialog
+
 from circuit_view import CircuitView, GATE_NAMES, HIGH, INK, LOW, PALE, WHITE
 from evaluator import build_truth_table, evaluate
 from expr_parser import MAX_GATES, MAX_LENGTH, ExpressionError, parse_expression
@@ -146,6 +148,7 @@ class LogicGateApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.circuit = None
+        self.gate_builder = GateBuilder()
         self.current_inputs = ()
         self.current_evaluation = None
         self.input_switches = []
@@ -231,6 +234,10 @@ class LogicGateApp:
         page.rowconfigure(2, weight=1)
         ttk.Label(page, text="逻辑门电路与真值表联动演示器", style="Title.TLabel").grid(
             row=0, column=0, sticky="w", pady=(0, 13)
+        )
+
+        ttk.Button(page, text="逆向搭建", command=self._open_gate_builder).grid(
+            row=0, column=0, sticky="e", pady=(0, 13)
         )
 
         toolbar = ttk.Frame(page, style="Card.TFrame")
@@ -361,6 +368,13 @@ class LogicGateApp:
         selected.grid(row=1, column=0, columnspan=2, padx=0, sticky="nsew")
         for name, button in self.tab_buttons.items():
             button.configure(style="Primary.TButton" if name == board else "TButton")
+
+    def _open_gate_builder(self):
+        GateBuilderDialog(self.root, self.gate_builder, self._apply_built_expression)
+
+    def _apply_built_expression(self, expression):
+        self.expression.set(expression)
+        self.generate()
 
     def _show_syntax(self):
         messagebox.showinfo(
