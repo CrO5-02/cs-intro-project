@@ -43,6 +43,46 @@ class BoardTests(unittest.TestCase):
             a0, b0, c0 = row.inputs
             self.assertEqual(row.output, (a0 & b0) | c0)
 
+    def test_shared_chain_round_trip(self):
+        b = Board()
+        previous = "C"
+        for kind, x in zip(("NOT", "AND", "OR", "AND"), (150, 310, 470, 630)):
+            node = b.add(kind, x, 220)
+            for pin in range(b.nodes[node].arity):
+                b.connect(previous, (node, pin))
+            previous = node
+        b.connect(previous, ("Y", 0))
+        self.assertEqual(b.expression(), "S1=!C; S2=S1&S1; S3=S2|S2; Y=S3&S3")
+        circuit = parse_expression(b.expression())
+        self.assertEqual(len(circuit.gates), 4)
+        self.assertEqual([r.output for r in build_truth_table(circuit)], [1, 0])
+
+    def test_separate_gates_and_shared_signal(self):
+        b = Board()
+        a = b.add("NOT", 200, 120)
+        d = b.add("NOT", 200, 300)
+        out = b.add("XOR", 500, 200)
+        b.connect("C", (a, 0))
+        b.connect("C", (d, 0))
+        b.connect(a, (out, 0))
+        b.connect(d, (out, 1))
+        b.connect(out, ("Y", 0))
+        self.assertEqual(b.expression(), "XOR(!C,!C)")
+        self.assertEqual(len(parse_expression(b.expression()).gates), 3)
+        b.connect(a, (out, 1))
+        self.assertEqual(len(parse_expression(b.expression()).gates), 2)
+
+    def test_definitions_limits_and_invalid_references(self):
+        parts = ["S1=NAND(A,B)"] + [f"S{i}=XNOR(S{i-1},S{i-1})" for i in range(2, 8)]
+        circuit = parse_expression("; ".join(parts + ["Y=XOR(S7,S7)"]))
+        self.assertEqual(len(circuit.gates), 8)
+        self.assertTrue(all(row.output == 0 for row in build_truth_table(circuit)))
+        for bad in ("S1=!S1; Y=!S1", "S1=!S2; S2=!A; Y=S1&S2", "S1=!C; Y=!D",
+                    "S1=!!A; Y=!S1", "S1=!A;", "S1=!B; S1=!A; Y=S1&S1",
+                    "; ".join(parts + ["S8=!S7", "Y=!S8"])):
+            with self.subTest(expression=bad), self.assertRaises(ValueError):
+                parse_expression(bad)
+
     def test_cycle_overlap_and_missing_input(self):
         b = Board()
         a = b.add("NOT", 260, 120)
@@ -66,6 +106,74 @@ class BoardTests(unittest.TestCase):
 
 
 class BoardDesktopTests(unittest.TestCase):
+    def test_shared_render_and_resize(self):
+        import tkinter as tk
+        from app import LogicGateApp
+        from circuit_view import GATE_LABEL_OFFSET, GATE_INNER_PIXELS, TEXT_PIXELS
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(str(error))
+        self.addCleanup(root.destroy)
+        app = LogicGateApp(root)
+        root.geometry("1320x900+0+0")
+        root.update()
+        app._builder_button.invoke()
+        root.update()
+        view = app._builder_view
+        b, canvas = view.board, view.canvas
+        g = b.add("XNOR", 260, 380)
+        b.add("AND", 260, 280)
+        b.connect("D", (g, 0))
+        b.connect("E", (g, 1))
+        b.connect(g, ("Y", 0))
+        view._refresh()
+        root.update()
+
+        def measure(geometry):
+            root.geometry(geometry)
+            root.update()
+            self.assertEqual(b.expression(), "XNOR(D,E)")
+            self.assertEqual(view.photos["XNOR"].width(), view.gate_width)
+            heights = []
+            for tag, size in (("builder_gate_inner", GATE_INNER_PIXELS), ("builder_gate_label", TEXT_PIXELS)):
+                item = canvas.find_withtag(tag)[0]
+                f = root.tk.splitlist(canvas.itemcget(item, "font"))
+                heights.append(abs(int(f[1])))
+                self.assertEqual(heights[-1], max(1, round(size * view.gate_scale)))
+                self.assertLess(canvas.bbox(item)[3], canvas.winfo_height())
+            label = canvas.find_withtag("builder_gate_label")[0]
+            x, y = canvas.coords(label)
+            cx, cy = view._pixel(260, 380)
+            self.assertAlmostEqual(x, cx)
+            self.assertAlmostEqual(y - cy, GATE_LABEL_OFFSET * view.gate_scale)
+            self.assertEqual(view._body(*view._world(cx, cy)), g)
+            return (view.gate_width, *heights, y - cy)
+
+        original = measure("1320x900")
+        for geometry in ("800x680", "800x900", "1320x680"):
+            reduced = measure(geometry)
+            self.assertTrue(all(a < b for a, b in zip(reduced, original)), (geometry, reduced, original))
+            self.assertEqual(measure("1320x900"), original)
+        app._builder_button.invoke()
+        root.update()
+        for expr, count in (("S1=!C; S2=S1&S1; S3=S2|S2; Y=S3&S3", 4),
+                            ("S1=A&B; S2=S1|C; S3=XOR(S1,D); Y=S2&S3", 4)):
+            app.expression.set(expr)
+            app.generate()
+            root.update()
+            self.assertEqual(len(app.circuit_view.canvas.find_withtag("gate_symbol")), count)
+            self.assertEqual(len(app.circuit.gates), count)
+            for row in app.table.get_children():
+                app.table.selection_set(row)
+                root.update()
+                if len(row) == 1:
+                    expected = 1 - int(row)
+                else:
+                    a, b, c, d = map(int, row)
+                    expected = ((a & b) | c) & ((a & b) ^ d)
+                self.assertEqual(app.current_evaluation.output, expected)
+
     def test_place_drag_wire_click_wire_and_run(self):
         import tkinter as tk
         from tkinter import font, ttk
@@ -155,7 +263,7 @@ class BoardDesktopTests(unittest.TestCase):
                 sx, sy = d.canvas.coords(symbol)
                 lx, ly = d.canvas.coords(label)
                 self.assertAlmostEqual(lx, sx)
-                self.assertAlmostEqual(ly - sy, GATE_LABEL_OFFSET * expected_gate_scale)
+                self.assertAlmostEqual(ly - sy, GATE_LABEL_OFFSET * d.gate_scale)
             self.assertEqual(d.board.expression(), "(A&B)|C")
         x, y = d._pixel(*OUT_Y)
         d.canvas.event_generate("<Button-3>", x=round(x), y=round(y))

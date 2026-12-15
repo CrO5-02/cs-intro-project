@@ -124,25 +124,48 @@ class Board:
         if ("Y", 0) not in self.edges:
             raise ValueError("先把最终信号接到右侧的输出 Y。")
 
-        def emit(source):
+        # 仅遍历通向 Y 的门，按实际节点编号判断共用，不能按表达式合并不同的门。
+        names = {}
+        definitions = []
+        shared = False
+
+        def formula(kind, args):
+            if kind == "NOT":
+                return "!" + args[0]
+            if kind in ("AND", "OR"):
+                return ("&" if kind == "AND" else "|").join(args)
+            return kind + "(" + ",".join(args) + ")"
+
+        def visit(source):
+            nonlocal shared
             if source in A_POS:
                 return source
-            n = self.nodes[source]
-            operands = []
-            for p in range(n.arity):
+            if source in names:
+                shared = True
+                return names[source]
+            node = self.nodes[source]
+            args = []
+            for p in range(node.arity):
                 if (source, p) not in self.edges:
-                    raise ValueError(f"门 {source}（{GATE_NAMES[n.kind]}）的输入 {p+1} 还没有接线。")
-                operands.append(emit(self.edges[(source, p)]))
-            if n.kind == "NOT":
-                return "!" + operands[0]
-            if n.kind in ("AND", "OR"):
-                symbol = "&" if n.kind == "AND" else "|"
-                return "(" + symbol.join(operands) + ")"
-            return n.kind + "(" + ",".join(operands) + ")"
+                    raise ValueError(f"门 {source}（{GATE_NAMES[node.kind]}）的输入 {p+1} 还没有接线。")
+                args.append(visit(self.edges[(source, p)]))
+            name = f"S{len(names) + 1}"
+            names[source] = name
+            definitions.append((name, node.kind, args))
+            return name
 
-        result = emit(self.edges[("Y", 0)])
-        if result.startswith("("):
-            result = result[1:-1]
+        output = visit(self.edges[("Y", 0)])
+        if shared:
+            result = "; ".join(f"{'Y' if name == output else name}={formula(kind, args)}"
+                               for name, kind, args in definitions)
+        else:
+            expressions = {key: key for key in A_POS}
+            for name, kind, args in definitions:
+                value = formula(kind, [expressions[arg] for arg in args])
+                if name != output and kind in ("AND", "OR"):
+                    value = f"({value})"
+                expressions[name] = value
+            result = expressions[output]
         parse_expression(result)
         return result
 
@@ -217,12 +240,11 @@ class GateBuilderView(ttk.Frame):
         super().__init__(parent, style="Card.TFrame")
         self.board, self.apply = board, apply
         self.font_family = font_family
-        self.gate_scale = gate_scale
-        self.gate_width = max(1, round(GATE_IMAGE_WIDTH * gate_scale))
+        self._opening_scale = gate_scale
+        self._opening_size = None
+        self.gate_width = 0
         self.canvas_font = (font_family, 11)
         self.pin_font = (font_family, 11, "bold")
-        self.symbol_font = (font_family, -max(1, round(GATE_INNER_PIXELS * self.gate_scale)), "bold")
-        self.gate_label_font = (font_family, -max(1, round(TEXT_PIXELS * self.gate_scale)), "bold")
         self.pending = self.tool = self.selected = self.pressed = None
         self.photos = {}
         self._view_transform = (1., 1., 0., 0.)
@@ -286,6 +308,22 @@ class GateBuilderView(ttk.Frame):
         self.info.set("右键点击已连的输入端可断线；拖动门体可以调整位置。")
         self._refresh()
         self.canvas.bind("<Configure>", lambda _event: self._refresh())
+
+    def _fit_symbols(self, width, height, sx, sy):
+        # 相对打开时的画布计算绝对比例，反复缩放不会累积舍入误差。
+        if self._opening_size is None and self.canvas.winfo_width() > 1 and self.canvas.winfo_height() > 1:
+            self._opening_size = (width, height)
+        ref_w, ref_h = self._opening_size or (width, height)
+        ratio = min(width / ref_w, height / ref_h, 1.0)
+        # 门体、标注都须落在布线预留区内，尤其是最下方一排。
+        # 以较缓的速度缩小，保持小窗口中的文字可读。按门的轮廓和标注留出边距。
+        self.gate_scale = min(self._opening_scale * math.sqrt(ratio), 1.1 * sx, 1.08 * sy)
+        width_px = max(1, round(GATE_IMAGE_WIDTH * self.gate_scale))
+        if width_px != self.gate_width:
+            self.gate_width = width_px
+            self.photos.clear()
+        self.symbol_font = (self.font_family, -max(1, round(GATE_INNER_PIXELS * self.gate_scale)), "bold")
+        self.gate_label_font = (self.font_family, -max(1, round(TEXT_PIXELS * self.gate_scale)), "bold")
 
     def _pixel(self, x, y):
         sx, sy, ox, oy = self._view_transform
@@ -365,7 +403,8 @@ class GateBuilderView(ttk.Frame):
             start = self._pixel(*self.board.source_xy(port[1]))
             self.canvas.create_line(*start, event.x, event.y, fill=HIGH, dash=(4, 3), width=2, tags="guide")
         elif body is not None and not self.pending:
-            self.canvas.create_rectangle(event.x-40,event.y-30,event.x+40,event.y+38,
+            w = self.gate_width / 2
+            self.canvas.create_rectangle(event.x-w, event.y-.6*w, event.x+w, event.y+w,
                                          outline=HIGH, dash=(4, 3), tags="guide")
 
     def _release(self, event):
@@ -480,10 +519,11 @@ class GateBuilderView(ttk.Frame):
         sx = max(0.1, (width - 91) / (OUT_Y[0] - A_POS["A"][0]))
         sy = max(0.1, (height - 7) / H)
         self._view_transform = (sx, sy, 54 - sx*A_POS["A"][0], 3)
+        self._fit_symbols(width, height, sx, sy)
         for x in range(20, W, 20):
             for y in range(20, H, 20):
                 c.create_rectangle(x,y,x+1,y+1, outline="", fill="#dce7f4")
-        c.create_text(25, 20, text="输入", anchor="w", fill=LOW, font=self.canvas_font)
+        input_heading = c.create_text(25, 20, text="输入", anchor="center", fill=LOW, font=self.canvas_font)
         output_heading = c.create_text(765, 20, text="输出", anchor="center",
                                        fill=LOW, font=self.canvas_font)
         for dest, trail in self.board.paths.items():
@@ -492,7 +532,7 @@ class GateBuilderView(ttk.Frame):
                           width=2, joinstyle="round")
         for s in INPUTS:
             x, y = A_POS[s]
-            c.create_text(x-17,y, text=s, anchor="e", fill=INK, font=self.pin_font)
+            c.create_text(x - 17 / sx, y, text=s, anchor="e", fill=INK, font=self.pin_font)
             self._dot((x,y), HIGH if self.pending == s else "#ffffff", self.pending == s)
         gate_labels = []
         for i, n in self.board.nodes.items():
@@ -504,13 +544,17 @@ class GateBuilderView(ttk.Frame):
             # Draw the stems behind the filled image so they meet the actual gate contour.
             for p in range(n.arity):
                 x,y = self.board.input_xy((i,p))
-                c.create_line(x,y,n.x-9,y, fill=LOW)
+                # 画布可纵横独立拉伸，但引脚内侧必须始终落在门的轮廓内。
+                stem_y = n.y + (y - n.y) * min(1, 1.5 * self.gate_scale / sy)
+                elbow = n.x - 55 * self.gate_scale / sx
+                c.create_line(x, y, elbow, y, elbow, stem_y, n.x, stem_y, fill=LOW)
                 self._dot((x,y), "#c2d9ff" if (i,p) in self.board.edges else "#ffffff")
             x,y = self.board.source_xy(i)
-            c.create_line(n.x+9,y,x,y, fill=LOW)
+            c.create_line(n.x, y, x, y, fill=LOW)
             self._dot((x,y), HIGH if self.pending == i else "#ffffff", self.pending == i)
             c.create_image(n.x, n.y, image=self.photos[n.kind], tags=("builder_gate_symbol",))
-            english = c.create_text(n.x,n.y, text=n.kind, fill=INK, font=self.symbol_font)
+            english = c.create_text(n.x,n.y, text=n.kind, fill=INK, font=self.symbol_font,
+                                    tags=("builder_gate_inner",))
             chinese = c.create_text(n.x,n.y, text=GATE_NAMES[n.kind], fill=INK,
                                     font=self.gate_label_font, tags=("builder_gate_label",))
             gate_labels.append((n, english, chinese))
@@ -520,8 +564,7 @@ class GateBuilderView(ttk.Frame):
         sx, sy, ox, oy = self._view_transform
         c.scale("all", 0, 0, sx, sy)
         c.move("all", ox, oy)
-        # Place the fixed-size labels relative to the fixed-size symbol image,
-        # not relative to the stretched wiring grid.
+        # Tk 画布缩放只改变锚点。图像、文字和标注间距使用同一个等比缩放系数。
         for node, english, chinese in gate_labels:
             gx, gy = self._pixel(node.x, node.y)
             c.coords(english, gx + gate_inner_offset(node.kind)*self.gate_scale, gy)
@@ -531,7 +574,9 @@ class GateBuilderView(ttk.Frame):
             c.coords(item, px-radius, py-radius, px+radius, py+radius)
         px, py = self._pixel(*OUT_Y)
         c.coords(output_label, px+16, py)
-        c.coords(output_heading, px, self._pixel(x, 20)[1])
+        heading_y = max(16, self._pixel(x, 20)[1])
+        c.coords(input_heading, 37, heading_y)
+        c.coords(output_heading, px, heading_y)
         self.delete_button.configure(state="normal" if self.selected in self.board.nodes else "disabled")
         try:
             value = self.board.expression()

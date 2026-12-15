@@ -8,7 +8,7 @@ MAX_LENGTH = 64
 MAX_GATES = 8
 VARIABLES = frozenset("ABCDE")
 FUNCTION_GATES = frozenset({"NAND", "NOR", "XOR", "XNOR"})
-TOKEN_PATTERN = re.compile(r"\s+|[A-Za-z]+|[!&|(),]|.")
+TOKEN_PATTERN = re.compile(r"\s+|S[0-9]+|[A-Za-z]+|[!&|(),;=]|.")
 
 
 @dataclass(frozen=True)
@@ -38,7 +38,12 @@ class Token:
 def parse_expression(text: str) -> Circuit:
     if not text.strip():
         raise ExpressionError("请输入逻辑表达式。")
-    if len(text) > MAX_LENGTH:
+    # 多条信号定义分别限制长度。普通单行表达式仍保持 64 字符上限。
+    definitions = "=" in text
+    if definitions:
+        if text.count(";") >= MAX_GATES or any(len(part) > MAX_LENGTH for part in text.split(";")):
+            raise ExpressionError(f"最多定义 {MAX_GATES} 个门，每条定义最多 {MAX_LENGTH} 个字符。")
+    elif len(text) > MAX_LENGTH:
         raise ExpressionError(f"表达式最多 {MAX_LENGTH} 个字符，当前有 {len(text)} 个字符。")
 
     tokens = []
@@ -46,11 +51,14 @@ def parse_expression(text: str) -> Circuit:
         value = match.group()
         if value.isspace():
             continue
-        if not (value.isascii() and value.isalpha()) and value not in "!&|(),":
+        if not (value.isascii() and value.isalpha()) and value not in "!&|()," and not (
+            definitions and (value in ";=" or re.fullmatch(r"S[0-9]+", value))
+        ):
             raise ExpressionError(f"第 {match.start() + 1} 个字符 {value!r} 不受支持。")
         tokens.append(Token(value, match.start() + 1))
     tokens.append(Token("", len(text) + 1))
-    return _Parser(tokens).parse()
+    parser = _Parser(tokens)
+    return parser.parse_definitions() if definitions else parser.parse()
 
 
 class _Parser:
@@ -59,6 +67,7 @@ class _Parser:
         self.index = 0
         self.variables: set[str] = set()
         self.gates: list[Gate] = []
+        self.defined: set[str] = set()
 
     @property
     def current(self) -> Token:
@@ -73,6 +82,29 @@ class _Parser:
         if self.current.value != value:
             raise ExpressionError(f"第 {self.current.position} 个字符处{message}")
         self._take()
+
+    def parse_definitions(self) -> Circuit:
+        """每条定义只产生一个门，只允许引用已经定义的信号。"""
+        while True:
+            name = self._take()
+            expected = f"S{len(self.gates) + 1}"
+            if name.value not in (expected, "Y"):
+                raise ExpressionError(f"请依次定义 {expected} 或最终输出 Y。")
+            self._expect("=", "信号名称后需要等号。")
+            output = self._parse_or()
+            if output != expected or len(self.gates) != len(self.defined) + 1:
+                raise ExpressionError("每条信号定义需要且只能包含一个逻辑门。")
+            if name.value == "Y":
+                if self.current.value:
+                    raise ExpressionError("Y 应为最后一条定义，请检查右侧表达式。")
+                break
+            self.defined.add(expected)
+            self._expect(";", "信号定义后需要分号和最终输出 Y。")
+        used = {source for gate in self.gates for source in gate.inputs}
+        if not self.defined <= used:
+            raise ExpressionError("存在未接入最终输出 Y 的信号。")
+        self.gates[-1] = replace(self.gates[-1], id="Y")
+        return Circuit(tuple(sorted(self.variables)), tuple(self.gates), "Y")
 
     def parse(self) -> Circuit:
         output = self._parse_or()
@@ -121,6 +153,10 @@ class _Parser:
             result = self._parse_or()
             self._expect(")", "缺少右括号 ')'。")
             return result
+        if token.value in self.defined:
+            return self._take().value
+        if token.value.startswith("S") and token.value[1:].isdigit():
+            raise ExpressionError(f"请先定义信号 {token.value}，不能引用自身或后续信号。")
         if token.value in VARIABLES:
             self._take()
             self.variables.add(token.value)

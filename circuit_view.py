@@ -154,6 +154,7 @@ class CircuitView(ttk.Frame):
         gates = {gate.id: gate for gate in circuit.gates}
         terminals = []
         placements = []
+        drawn = set()
         next_row = 0
 
         def terminal(signal):
@@ -166,12 +167,12 @@ class CircuitView(ttk.Frame):
 
         def place(signal):
             gate = gates.get(signal)
-            if gate is None:
+            # 跨门共用时，后续分支使用同名信号端，避免复制上游门或穿线。
+            if gate is None or signal in drawn:
                 return terminal(signal)
-            # 同一个变量直接接入同门两个引脚时，可以画成真正的分支。
-            shared = len(gate.inputs) == 2 and gate.inputs[0] == gate.inputs[1] and gate.inputs[0] not in gates
-            if shared:
-                branch = terminal(gate.inputs[0])
+            drawn.add(signal)
+            if len(gate.inputs) == 2 and gate.inputs[0] == gate.inputs[1]:
+                branch = place(gate.inputs[0])
                 children = [branch, branch]
             else:
                 children = [place(child) for child in gate.inputs]
@@ -205,6 +206,8 @@ class CircuitView(ttk.Frame):
                     ((track_x, top), (pin_x, top)),
                     ((track_x, bottom), (pin_x, bottom)),
                 ])
+                if children[0][2]:
+                    self._signal_label(source, source_x + 4, source_y - 12)
                 self._gate_input_labels(source, track_x, pin_x, pin_heights)
             else:
                 for (source, (source_x, source_y), child_depth), pin_y in zip(children, pin_heights):

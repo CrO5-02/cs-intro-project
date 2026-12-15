@@ -410,7 +410,8 @@ class LogicGateApp:
             "异或门 XOR       XOR(A, B)\n"
             "同或门 XNOR    XNOR(A, B)\n\n"
             "优先级从高到低为 !、&、|，可用括号改变顺序。\n"
-            f"门参数可以嵌套，表达式最多 {MAX_LENGTH} 个字符和 {MAX_GATES} 个门。",
+            f"门参数可以嵌套，普通表达式最多 {MAX_LENGTH} 个字符和 {MAX_GATES} 个门。\n"
+            "共用信号可分步写，例如 S1=!A; Y=S1&S1。每步定义一个门，最后一步为 Y。",
             parent=self.root,
         )
 
