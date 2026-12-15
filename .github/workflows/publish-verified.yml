@@ -1,0 +1,42 @@
+name: Publish verified Windows build 1f99f10
+on:
+  push:
+    branches: [release/windows-1f99f10]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'CrO5-02/cs-intro-project' && github.actor == 'CrO5-02'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download and check the exact file tested on Windows
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 49604338301 --name logic-gate-reverse-fixed-x64 --dir package
+          cd package
+          printf '%s  %s\n' '5833daa16d98a85c9673442ff4ca9a2b7ef7cac57e9ec5c3bfcdbfda79d5ca5e' 'logic-gate-reverse-fixed-x64.exe' > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Create a new release and retain all previous versions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Windows 64 位用户可直接下载下方的 `logic-gate-reverse-fixed-x64.exe`，无需另装 Python。需要源码时，下载 Source code (zip)。
+
+          - 在「逆向搭建」里放置逻辑门并连线，接到 Y 后可生成表达式和真值表。
+          - 同一个门的输出可连接多处，按实际放置的门计数。共用信号用 S1、S2 等编号表示。
+          - 缩小窗口时，门体、门内英文和下方中文标注同步缩小。恢复窗口后回到原尺寸。
+
+          [应用源码 1f99f10](https://github.com/CrO5-02/cs-intro-project/tree/1f99f108d0054908040de3448b5312666b32ac29) · [Windows 实测记录](https://github.com/CrO5-02/cs-intro-project/actions/runs/49604338301)
+
+          下载后可用 PowerShell 的 `Get-FileHash .\logic-gate-reverse-fixed-x64.exe -Algorithm SHA256` 与 `SHA256SUMS.txt` 核对。
+          NOTES
+          gh release create windows-1f99f10 package/logic-gate-reverse-fixed-x64.exe package/SHA256SUMS.txt \
+            --target 1f99f108d0054908040de3448b5312666b32ac29 --latest \
+            --title '逻辑门电路演示器 · Windows x64 · 逆向搭建与同步缩放' --notes-file notes.md
