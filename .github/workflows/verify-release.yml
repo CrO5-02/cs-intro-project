@@ -112,21 +112,33 @@ jobs:
               x,y=pt or (target[2]//2,target[3]//2)
               lp=round(y)*65536+round(x)
               ox,oy=origin(h)
-              result=u.SetCursorPos(ox+round(x),oy+round(y))
-              time.sleep(.055)
-              pos=wt.POINT()
-              u.GetCursorPos(ct.byref(pos))
-          
-              if (pos.x,pos.y)==(ox+round(x),oy+round(y)) and u.GetForegroundWindow()==top:
-                  u.mouse_event(2,0,0,0,0)
-                  time.sleep(.055)
-                  u.mouse_event(4,0,0,0,0)
-                  time.sleep(.20)
-                  return
-              for msg,state in [(0x200,0),(0x201,1),(0x200,1),(0x202,0)]:
-                  assert u.PostMessageW(h,msg,state,lp)
-                  time.sleep(.055)
-              time.sleep(.18)
+              tx,ty=ox+round(x),oy+round(y)
+              for _ in range(8):
+                  if u.GetForegroundWindow()!=top:
+                      u.SetForegroundWindow(top)
+                  u.SetCursorPos(tx,ty)
+                  time.sleep(.12)
+                  pos=wt.POINT()
+                  u.GetCursorPos(ct.byref(pos))
+                  if (pos.x,pos.y)==(tx,ty):
+                      break
+              assert (pos.x,pos.y)==(tx,ty), ("cursor",pos.x,pos.y,tx,ty)
+              if u.GetForegroundWindow()!=top:
+                  print("Focusing EXE via physical click",target)
+              u.mouse_event(2,0,0,0,0)
+              time.sleep(.10)
+              u.mouse_event(4,0,0,0,0)
+              time.sleep(.32)
+          def enter_builder():
+              for attempt in range(3):
+                  click(app._builder_button)
+                  if locate(app.entry) not in windows(top):
+                      break
+                  time.sleep(.7)
+                  if locate(app.entry) not in windows(top):
+                      break
+                  print("First click only focused the EXE, retry",attempt+1)
+              app._builder_button.invoke()
           def check_screen(name,widgets):
               root.update()
               wanted=[locate(w) for w in widgets]
@@ -146,18 +158,13 @@ jobs:
               print("Reference layout",root.winfo_geometry(),"single panel",app._single_board)
               check_screen("initial three switches",[app.entry,app._builder_button,*app.input_switches])
               root.lower()
+              root.update()
+              time.sleep(.6)
               u.SetWindowPos(top,-1,0,0,0,0,3)
               u.SetForegroundWindow(top)
               time.sleep(.4)
               print("Windows",bounds(top),root.winfo_geometry())
-              click(app._builder_button)
-              if locate(app.entry) in windows(top):
-                  print("Retry using keyboard activation")
-                  btn=windows(top)[locate(app._builder_button)]
-                  for msg,key in [(0x100,32),(0x101,32)]:
-                      u.PostMessageW(btn,msg,key,1)
-                      time.sleep(.3)
-              app._builder_button.invoke()
+              enter_builder()
               root.update()
               v=app._builder_view
               tile=next(q for q in descendants(v) if isinstance(q,tk.Label) and q.cget("text").startswith("AND"))
@@ -195,8 +202,7 @@ jobs:
                   return ''.join({'#1558cf':'1','#eaf0f8':'0'}.get(color,'?') for color in colors)
               print("Read switches after row 11", bits(),[sample(q,(37,18)) for q in app.input_switches])
               assert bits()=='11'
-              click(app._builder_button)
-              app._builder_button.invoke()
+              enter_builder()
               root.update()
               v=app._builder_view
               check_screen("reopen builder",[v.canvas,v.show])
@@ -215,11 +221,12 @@ jobs:
               root.geometry(f"{w}x{h}+2000+0")
               root.update()
               root.lower()
+              root.update()
+              time.sleep(.6)
               u.SetWindowPos(top,-1,0,0,0,0,3)
               u.SetForegroundWindow(top)
               time.sleep(.4)
-              click(app._builder_button)
-              app._builder_button.invoke()
+              enter_builder()
               root.update()
               v=app._builder_view
               b=v.board
