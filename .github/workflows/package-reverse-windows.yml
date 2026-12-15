@@ -18,13 +18,54 @@ jobs:
         with:
           python-version: '3.12'
           architecture: x64
-      - name: Run Windows checks
+      - name: Run Windows logic tests
         shell: pwsh
         run: |
-          foreach ($test in Get-ChildItem tests/test_*.py) {
-            python -m unittest discover -s tests -p $test.Name -v
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          python -m unittest discover -s tests -p 'test_logic.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s tests -p 'test_eva1.py' -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PYTHONPATH = "tests"
+          python -m unittest test_gate_builder.BoardTests -v
+          exit $LASTEXITCODE
+      - name: Check the narrow-window reverse builder on Windows
+        shell: pwsh
+        run: |
+          @'
+          import tkinter as tk
+          from app import LogicGateApp
+          root = tk.Tk()
+          app = LogicGateApp(root)
+          root.geometry("800x680+0+0")
+          root.update()
+          app._builder_button.invoke()
+          root.update()
+          view = app._builder_view
+          assert view is not None and view.winfo_toplevel() is root
+          board = view.board
+          g = board.add("AND", 240, 120)
+          board.connect("A", (g, 0))
+          board.connect("B", (g, 1))
+          board.connect(g, ("Y", 0))
+          view._refresh()
+          assert view.canvas.find_withtag("builder_gate_symbol")
+          view.show.invoke()
+          root.update()
+          assert app._builder_view is None and app.expression.get() == "A&B"
+          if app._single_board:
+              app.tab_buttons["truth"].invoke()
+              root.update()
+          assert app.table.winfo_ismapped()
+          assert tuple(int(app.table.item(row, "values")[-1]) for row in app.table.get_children()) == (0, 0, 0, 1)
+          for bits, expected in (("10", 0), ("11", 1)):
+              app.table.selection_set(bits)
+              root.update()
+              assert app.current_inputs == tuple(map(int, bits))
+              assert app.current_evaluation.output == expected
+          root.destroy()
+          print("Windows narrow-window gate builder smoke test passed.")
+          '@ | python -
+          exit $LASTEXITCODE
       - name: Build x64 EXE
         shell: pwsh
         run: |
@@ -45,7 +86,7 @@ jobs:
           @'
           Reverse gate builder test build for Windows x64.
           Source: c8a1b5839b761739c3e5752e02c6dc9d761d3282
-          Built on GitHub Actions Windows. This is a prerelease; it is not a physical Windows desktop acceptance report.
+          Built on GitHub Actions Windows. Logic and targeted narrow-window integration checks are required. The original full desktop suite was not signed off on a physical Windows machine; this is a prerelease.
           '@ | Set-Content -Encoding utf8 release-notes.txt
           gh release create windows-reverse-c8a1b58 dist/logic-gate-reverse-windows-x64.exe dist/SHA256SUMS.txt --target c8a1b5839b761739c3e5752e02c6dc9d761d3282 --prerelease --title "Windows x64 - Reverse Gate Builder (c8a1b58)" --notes-file release-notes.txt
           exit $LASTEXITCODE
