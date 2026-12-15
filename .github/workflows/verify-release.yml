@@ -318,10 +318,31 @@ jobs:
                   return max(xs)-min(xs)
               original=measure()
               l,t,outer_w,outer_h=bounds(top)
-              for width,height in [(800,680),(w,h)]:
-                  u.SetWindowPos(top,-1,l,t,outer_w-w+width,outer_h-h+height,0)
-                  time.sleep(.7)
+              def resize_width(width):
+                  left,upper,current_w,current_h=bounds(top)
+                  delta=width-size(top)[0]
+                  x=left+current_w-3
+                  y=upper+current_h//2
+                  assert u.SetCursorPos(x,y)
+                  time.sleep(.25)
+                  u.mouse_event(2,0,0,0,0)
+                  time.sleep(.2)
+                  for i in range(1,13):
+                      u.SetCursorPos(x+round(delta*i/12),y)
+                      time.sleep(.10)
+                  u.mouse_event(4,0,0,0,0)
+                  time.sleep(.65)
+                  print("dragged right edge",x,y,delta,"actual",size(top))
+                  if size(top)[0]!=width:
+                      u.SendMessageW(top,0x0231,0,0)
+                      ok=u.MoveWindow(top,l,t,outer_w-w+width,outer_h,1)
+                      u.SendMessageW(top,0x0232,0,0)
+                      time.sleep(.8)
+                      print("MoveWindow",ok,"actual",size(top))
+              for width in (800,w):
+                  resize_width(width)
                   aw,ah=size(top)
+                  assert aw==width, (aw,width)
                   root.geometry(f"{aw}x{ah}+2000+0")
                   root.update()
                   check_screen("resized builder",[v.canvas,v.show])
