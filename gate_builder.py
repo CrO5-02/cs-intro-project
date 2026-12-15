@@ -472,17 +472,18 @@ class GateBuilderDialog(tk.Toplevel):
             if n.kind not in self.photos:
                 self.photos[n.kind] = tk.PhotoImage(master=c, data=gate_png(
                     n.kind, 73, GATE_FILLS[n.kind], OUTLINE), format="png")
+            # Draw the stems behind the filled image so they meet the actual gate contour.
+            for p in range(n.arity):
+                x,y = self.board.input_xy((i,p))
+                c.create_line(x,y,n.x-17,y, fill=LOW)
+                self._dot((x,y), "#c2d9ff" if (i,p) in self.board.edges else "#ffffff")
+            x,y = self.board.source_xy(i)
+            c.create_line(n.x+19,y,x,y, fill=LOW)
+            self._dot((x,y), HIGH if self.pending == i else "#ffffff", self.pending == i)
             c.create_image(n.x, n.y, image=self.photos[n.kind])
             tx = n.x-8 if n.kind == "NOT" else n.x
             c.create_text(tx,n.y, text=n.kind, fill=INK, font=("TkDefaultFont", 9, "bold"))
             c.create_text(n.x,n.y+31, text=GATE_NAMES[n.kind], fill=INK)
-            for p in range(n.arity):
-                x,y = self.board.input_xy((i,p))
-                c.create_line(x,y,n.x-33,y, fill=LOW)
-                self._dot((x,y), "#c2d9ff" if (i,p) in self.board.edges else "#ffffff")
-            x,y = self.board.source_xy(i)
-            c.create_line(n.x+33,y,x,y, fill=LOW)
-            self._dot((x,y), HIGH if self.pending == i else "#ffffff", self.pending == i)
         x,y = OUT_Y
         self._dot(OUT_Y, "#c2d9ff" if ("Y",0) in self.board.edges else "#ffffff", True)
         c.create_text(x+16,y, text="Y", anchor="w", fill=INK, font=("TkDefaultFont", 11, "bold"))
