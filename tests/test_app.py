@@ -13,7 +13,12 @@ class DesktopIntegrationTests(unittest.TestCase):
         except tk.TclError as error:
             self.skipTest(f"Tk 无法打开窗口：{error}")
         self.addCleanup(self.root.destroy)
+        self.addCleanup(self.root.update_idletasks)
         self.app = LogicGateApp(self.root)
+        # 直接点击表格的用例要求双栏可见，独立的窄窗口用例会主动切换页签。
+        width, height = self.app.px(1280), self.app.px(790)
+        self.root.maxsize(max(width, self.root.maxsize()[0]), max(height, self.root.maxsize()[1]))
+        self.root.geometry(f"{width}x{height}+0+0")
         self.root.update()
 
     def generate(self, expression):

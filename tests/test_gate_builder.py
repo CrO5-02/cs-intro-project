@@ -116,6 +116,7 @@ class BoardDesktopTests(unittest.TestCase):
             self.skipTest(str(error))
         self.addCleanup(root.destroy)
         app = LogicGateApp(root)
+        root.maxsize(max(1320, root.maxsize()[0]), max(900, root.maxsize()[1]))
         root.geometry("1320x900+0+0")
         root.update()
         app._builder_button.invoke()
@@ -186,6 +187,9 @@ class BoardDesktopTests(unittest.TestCase):
             self.skipTest(f"Tk 桌面不可用：{error}")
         self.addCleanup(root.destroy)
         app = LogicGateApp(root)
+        # 给需要同时查看电路和表格的检查提供足够空间，避免依赖宿主机的屏幕宽度。
+        root.maxsize(max(app.px(1420), root.maxsize()[0]), max(app.px(900), root.maxsize()[1]))
+        root.geometry(f"{app.px(1320)}x{app.px(900)}+0+0")
         root.update()
         expected_gate_scale = app.circuit_view.opening_gate_scale
         expected_gate_width = next(iter(app.circuit_view._gate_images.values())).width()
