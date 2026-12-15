@@ -75,10 +75,10 @@ python -m unittest discover -s tests -v
 | 成员 | 负责内容 | 贡献记录 |
 | --- | --- | --- |
 | 程千城（组长） | 项目统筹、Git 管理与模块合并 | [集成与发布](https://github.com/CrO5-02/cs-intro-project/commit/1f99f108d0054908040de3448b5312666b32ac29) |
-| 陈长昊 | 独立完成 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 中的表达式解析、电路自动绘制与真值表生成 | [原文归档提交](https://github.com/CrO5-02/cs-intro-project/commit/9339365e0a22c2682c2199f3b6c73a3a9f9a0af3) · [原始用例](docs/member2-original.txt) · [复测结果](docs/member2-parser.md) |
+| 陈长昊 | 独立完成 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 中的表达式解析、电路自动绘制与真值表生成。编写并验证 8 组解析用例，含 4 组合法输入和 4 组非法输入 | [8 组用例归档提交](https://github.com/CrO5-02/cs-intro-project/commit/9339365e0a22c2682c2199f3b6c73a3a9f9a0af3) · [原始用例](docs/member2-original.txt) · [复测结果](docs/member2-parser.md) |
 | 唐晨曦 | 逻辑求值与真值表 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/76ad330eefb17f3dd760803dadf8a7fe388a4e12) · [手算与验证](docs/member3/README.md) |
 | 李沅朴 | 电路绘制、走线优化 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/9f81d330a742affbd1f10ececaafb0bd4a446a61) · [走线验收](电路走线专项验收.md) |
-| 张容川 | 测试、验收与交付文档 | [PR #3](https://github.com/CrO5-02/cs-intro-project/pull/3) · [PR #6](https://github.com/CrO5-02/cs-intro-project/pull/6) |
+| 张容川 | 修改与门、或门的单元测试，用解析器生成电路并核对输出。负责验收与交付文档 | [修改测试用例](https://github.com/CrO5-02/cs-intro-project/commit/1b865afbbb4f36386c24f2bd77579c7f7618dace) · [PR #3](https://github.com/CrO5-02/cs-intro-project/pull/3) · [PR #6](https://github.com/CrO5-02/cs-intro-project/pull/6) |
 | 庞子轩 | 主窗口与交互 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/69b34cbc3c77a7173a744eff64c099ad39844a1f) · [12 月 4 日交互验收](docs/成员6-验收记录.md) |
 
 成员验收材料保留当时的版本、截图与测试结果。当前版本的运行方法和下载链接见本页顶部。
