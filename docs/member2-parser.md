@@ -1,17 +1,10 @@
 # 表达式解析与报错测试
 
-陈长昊（[Chen-changhao](https://github.com/Chen-changhao)）在 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 中提交了以下八组用例，并在[测试记录](https://github.com/CrO5-02/cs-intro-project/pull/2#pullrequestreview-6172558299)中说明了验证结果。该 PR 记录的原始功能包括逻辑表达式解析、电路自动绘制和真值表生成。后续集成与改动见各次提交。
+## 陈长昊的原始测试记录
 
-## 原始用例与结论
+[陈长昊](https://github.com/Chen-changhao) 在 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 中列出了四组合法输入和四组非法输入，并在[评审记录](https://github.com/CrO5-02/cs-intro-project/pull/2#pullrequestreview-6172558299)中确认八组测试均通过。
 
-> 测试情况：一共8组测试用例
-> ✅ 合法用例：A & (B | (C & D))、((!A)|B)&C、A | A & B、(!A) & A，解析、优先级、嵌套、非运算均正常，可正常出电路和真值表
-> ❌ 非法用例：(A|B、A|B)、A # B、& | !，均可输出带字符位置的友好报错，程序不闪退。
-
-> 我已完成表达式解析与报错模块的全部测试，8组用例验证通过：
-> 合法表达式解析、优先级、嵌套、非运算逻辑正确，可正常绘制电路、生成真值表；
-> 非法表达式能够返回带位置提示的语法报错，程序稳定无闪退。
-> 测试结果符合需求，同意合并。
+[陈长昊的八组原始用例与测试结论](member2-original.txt) · [原文归档提交](https://github.com/CrO5-02/cs-intro-project/commit/9339365e0a22c2682c2199f3b6c73a3a9f9a0af3)
 
 ## 主分支复测
 
