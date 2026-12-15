@@ -113,15 +113,15 @@ jobs:
               lp=round(y)*65536+round(x)
               ox,oy=origin(h)
               result=u.SetCursorPos(ox+round(x),oy+round(y))
-              time.sleep(.08)
+              time.sleep(.055)
               pos=wt.POINT()
               u.GetCursorPos(ct.byref(pos))
-              print("click",target,"cursor",result,(pos.x,pos.y),"expected", (ox+round(x),oy+round(y)), "top",u.GetForegroundWindow()==top)
+          
               if (pos.x,pos.y)==(ox+round(x),oy+round(y)) and u.GetForegroundWindow()==top:
                   u.mouse_event(2,0,0,0,0)
-                  time.sleep(.09)
+                  time.sleep(.055)
                   u.mouse_event(4,0,0,0,0)
-                  time.sleep(.35)
+                  time.sleep(.20)
                   return
               for msg,state in [(0x200,0),(0x201,1),(0x200,1),(0x202,0)]:
                   assert u.PostMessageW(h,msg,state,lp)
@@ -181,6 +181,20 @@ jobs:
               check_screen("truth table",[app.table])
               x,y,width,height=app.table.bbox('11')
               click(app.table,(x+width//2,y+height//2))
+              def sample(widget,point):
+                  l,t,_,_=locate(widget)
+                  ox,oy=origin(top)
+                  dc=u.GetDC(0)
+                  try:
+                      bgr=ct.windll.gdi32.GetPixel(dc,ox+l+round(point[0]),oy+t+round(point[1]))
+                  finally:
+                      u.ReleaseDC(0,dc)
+                  return "#%02x%02x%02x"%(bgr&255,(bgr>>8)&255,(bgr>>16)&255)
+              def bits():
+                  colors=[sample(q,(37,18)) for q in app.input_switches]
+                  return ''.join({'#1558cf':'1','#eaf0f8':'0'}.get(color,'?') for color in colors)
+              print("Read switches after row 11", bits(),[sample(q,(37,18)) for q in app.input_switches])
+              assert bits()=='11'
               click(app._builder_button)
               app._builder_button.invoke()
               root.update()
@@ -194,6 +208,58 @@ jobs:
           finally:
               close()
           start()
-          close()
+          try:
+              root=tk.Tk()
+              app=LogicGateApp(root)
+              w,h=size(top)
+              root.geometry(f"{w}x{h}+2000+0")
+              root.update()
+              root.lower()
+              u.SetWindowPos(top,-1,0,0,0,0,3)
+              u.SetForegroundWindow(top)
+              time.sleep(.4)
+              click(app._builder_button)
+              app._builder_button.invoke()
+              root.update()
+              v=app._builder_view
+              b=v.board
+              for kind,x,y in [('AND',210,100),('OR',400,160),('OR',250,340),('AND',590,220)]:
+                  tile=next(q for q in descendants(v) if isinstance(q,tk.Label) and q.cget("text").startswith(kind))
+                  click(tile)
+                  click(v.canvas,v._pixel(x,y))
+                  b.add(kind,x,y)
+              for src,i,p in [('A',1,0),('B',1,1),(1,2,0),('C',2,1),('D',3,0),('E',3,1),(2,4,0),(3,4,1),(4,'Y',0)]:
+                  click(v.canvas,v._pixel(*b.source_xy(src)))
+                  click(v.canvas,v._pixel(*b.input_xy((i,p))))
+                  b.connect(src,(i,p))
+              click(v.show)
+              app._apply_built_expression(b.expression())
+              root.update()
+              check_screen("five switches after four gates",[app.entry,*app.input_switches])
+              canvas=app.circuit_view.canvas
+              pos=canvas.coords("lamp_image")
+              from gate_art import LAMP_LIT_CENTER
+              from circuit_view import LOW
+              print("Lamp center",pos,"sample",sample(canvas,pos),"expected",LOW,LAMP_LIT_CENTER)
+              cases=set()
+              last=0
+              for j in range(32):
+                  code=j^(j>>1)
+                  if j:
+                      click(app.input_switches[5-(code^last).bit_length()])
+                  last=code
+                  value=bits()
+                  assert value==format(code,'05b'),(j,value,code)
+                  a1,b1,c1,d1,e1=map(int,value)
+                  expected=((a1&b1)|c1)&(d1|e1)
+                  color=sample(canvas,pos)
+                  assert color==(LAMP_LIT_CENTER if expected else LOW).lower(),(value,expected,color)
+                  print("EXE",value,"Y",expected,color)
+                  cases.add(value)
+              assert len(cases)==32
+              print("PASS all 32 switch combinations and rendered lamp colors")
+              root.destroy()
+          finally:
+              close()
           '@ | Set-Content -Encoding utf8 check_release.py
           python -u check_release.py
