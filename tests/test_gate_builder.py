@@ -68,7 +68,7 @@ class BoardTests(unittest.TestCase):
 class BoardDesktopTests(unittest.TestCase):
     def test_place_drag_wire_click_wire_and_run(self):
         import tkinter as tk
-        from tkinter import ttk
+        from tkinter import font, ttk
         from app import LogicGateApp
         from gate_builder import GateBuilderDialog
 
@@ -111,6 +111,12 @@ class BoardDesktopTests(unittest.TestCase):
         a, o = d.board.nodes
         self.assertEqual(d.board.nodes[a].kind, "AND")
         self.assertEqual(d.board.nodes[o].kind, "OR")
+        main_family = app.body_font.actual("family")
+        for widget in (w for w in all_widgets(d) if isinstance(w, tk.Label)):
+            self.assertEqual(font.Font(root=root, font=widget.cget("font")).actual("family"), main_family)
+        for item in (i for i in d.canvas.find_all() if d.canvas.type(i) == "text"):
+            self.assertEqual(font.Font(root=root, font=d.canvas.itemcget(item, "font")).actual("family"),
+                             main_family)
         pointer("<ButtonPress-1>", d.board.source_xy("A"))
         pointer("<B1-Motion>", (155, 85))
         pointer("<ButtonRelease-1>", d.board.input_xy((a, 0)))

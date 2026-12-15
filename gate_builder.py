@@ -209,9 +209,13 @@ def _find_path(start, end, blocked):
 
 
 class GateBuilderDialog(tk.Toplevel):
-    def __init__(self, parent, board, apply):
+    def __init__(self, parent, board, apply, font_family):
         super().__init__(parent)
         self.board, self.apply = board, apply
+        self.font_family = font_family
+        self.canvas_font = (font_family, 11)
+        self.pin_font = (font_family, 11, "bold")
+        self.symbol_font = (font_family, 9, "bold")
         self.pending = self.tool = self.selected = self.pressed = None
         self.guide = None
         self.photos = {}
@@ -236,7 +240,8 @@ class GateBuilderDialog(tk.Toplevel):
         palette.grid(row=2, column=0, sticky="w", pady=(0, 8))
         for kind, label in GATE_NAMES.items():
             tile = tk.Label(palette, text=f"{kind}  {label}", padx=8, pady=5,
-                            bg=GATE_FILLS[kind], fg=INK, cursor="hand2", relief="solid", bd=1)
+                            bg=GATE_FILLS[kind], fg=INK, cursor="hand2", relief="solid", bd=1,
+                            font=self.canvas_font)
             tile.pack(side="left", padx=(0, 5))
             tile.bind("<ButtonPress-1>", lambda e, k=kind: self._choose(k))
             tile.bind("<B1-Motion>", self._palette_drag)
@@ -301,7 +306,7 @@ class GateBuilderDialog(tk.Toplevel):
         if pt and self.tool:
             self.canvas.delete("guide")
             self.canvas.create_text(*pt, text=GATE_NAMES[self.tool], fill=HIGH,
-                                    font=("TkDefaultFont", 12, "bold"), tags="guide")
+                                    font=self.pin_font, tags="guide")
 
     def _palette_drop(self, event):
         self.canvas.delete("guide")
@@ -456,15 +461,15 @@ class GateBuilderDialog(tk.Toplevel):
         for x in range(20, W, 20):
             for y in range(20, H, 20):
                 c.create_rectangle(x,y,x+1,y+1, outline="", fill="#dce7f4")
-        c.create_text(25, 20, text="输入", anchor="w", fill=LOW)
-        c.create_text(765, 20, text="输出", anchor="center", fill=LOW)
+        c.create_text(25, 20, text="输入", anchor="w", fill=LOW, font=self.canvas_font)
+        c.create_text(765, 20, text="输出", anchor="center", fill=LOW, font=self.canvas_font)
         for dest, trail in self.board.paths.items():
             src = self.board.edges[dest]
             c.create_line(*(z for p in trail for z in p), fill=HIGH if src == self.pending else LOW,
                           width=2, joinstyle="round")
         for s in INPUTS:
             x, y = A_POS[s]
-            c.create_text(x-17,y, text=s, anchor="e", fill=INK, font=("TkDefaultFont", 11, "bold"))
+            c.create_text(x-17,y, text=s, anchor="e", fill=INK, font=self.pin_font)
             self._dot((x,y), HIGH if self.pending == s else "#ffffff", self.pending == s)
         for i, n in self.board.nodes.items():
             if i == self.selected:
@@ -482,11 +487,11 @@ class GateBuilderDialog(tk.Toplevel):
             self._dot((x,y), HIGH if self.pending == i else "#ffffff", self.pending == i)
             c.create_image(n.x, n.y, image=self.photos[n.kind])
             tx = n.x-8 if n.kind == "NOT" else n.x
-            c.create_text(tx,n.y, text=n.kind, fill=INK, font=("TkDefaultFont", 9, "bold"))
-            c.create_text(n.x,n.y+31, text=GATE_NAMES[n.kind], fill=INK)
+            c.create_text(tx,n.y, text=n.kind, fill=INK, font=self.symbol_font)
+            c.create_text(n.x,n.y+31, text=GATE_NAMES[n.kind], fill=INK, font=self.canvas_font)
         x,y = OUT_Y
         self._dot(OUT_Y, "#c2d9ff" if ("Y",0) in self.board.edges else "#ffffff", True)
-        c.create_text(x+16,y, text="Y", anchor="w", fill=INK, font=("TkDefaultFont", 11, "bold"))
+        c.create_text(x+16,y, text="Y", anchor="w", fill=INK, font=self.pin_font)
         self.delete_button.configure(state="normal" if self.selected in self.board.nodes else "disabled")
         try:
             value = self.board.expression()

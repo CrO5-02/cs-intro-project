@@ -370,7 +370,7 @@ class LogicGateApp:
             button.configure(style="Primary.TButton" if name == board else "TButton")
 
     def _open_gate_builder(self):
-        GateBuilderDialog(self.root, self.gate_builder, self._apply_built_expression)
+        GateBuilderDialog(self.root, self.gate_builder, self._apply_built_expression, self.font_family)
 
     def _apply_built_expression(self, expression):
         self.expression.set(expression)
