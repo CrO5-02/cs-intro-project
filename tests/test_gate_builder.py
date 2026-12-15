@@ -135,13 +135,23 @@ class BoardDesktopTests(unittest.TestCase):
         click(d.board.source_xy(o))
         click(d.board.input_xy(("Y", 0)))
         self.assertEqual(d.board.expression(), "(A&B)|C")
-        from gate_builder import A_POS, OUT_Y
+        from circuit_view import GATE_LABEL_OFFSET
+        from gate_builder import A_POS, BUILDER_GATE_SCALE, OUT_Y
         for geometry in ("780x675", "1420x760"):
             root.geometry(geometry)
             root.update()
             self.assertAlmostEqual(d.canvas.winfo_width() - d._pixel(*OUT_Y)[0], 37)
             self.assertAlmostEqual(d._pixel(*A_POS["A"])[0], 54)
             self.assertLess(d._pixel(*A_POS["E"])[1], d.canvas.winfo_height() - 5)
+            symbols = d.canvas.find_withtag("builder_gate_symbol")
+            labels = d.canvas.find_withtag("builder_gate_label")
+            self.assertEqual(len(symbols), 2)
+            self.assertEqual(len(labels), 2)
+            for symbol, label in zip(symbols, labels):
+                sx, sy = d.canvas.coords(symbol)
+                lx, ly = d.canvas.coords(label)
+                self.assertAlmostEqual(lx, sx)
+                self.assertAlmostEqual(ly - sy, GATE_LABEL_OFFSET * BUILDER_GATE_SCALE)
             self.assertEqual(d.board.expression(), "(A&B)|C")
         x, y = d._pixel(*OUT_Y)
         d.canvas.event_generate("<Button-3>", x=round(x), y=round(y))

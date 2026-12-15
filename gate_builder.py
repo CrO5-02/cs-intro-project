@@ -7,13 +7,18 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-from circuit_view import GATE_NAMES, GATE_FILLS, HIGH, LOW, INK, OUTLINE
+from circuit_view import (
+    GATE_NAMES, GATE_FILLS, GATE_INNER_PIXELS, GATE_LABEL_OFFSET, TEXT_PIXELS,
+    HIGH, LOW, INK, OUTLINE, gate_inner_offset,
+)
 from expr_parser import MAX_GATES, VARIABLES, parse_expression
-from gate_art import gate_png
+from gate_art import GATE_IMAGE_WIDTH, gate_png
 
 
 INPUTS = tuple(sorted(VARIABLES))
 W, H, GRID = 800, 440, 10
+BUILDER_GATE_WIDTH = 73
+BUILDER_GATE_SCALE = BUILDER_GATE_WIDTH / GATE_IMAGE_WIDTH
 OUT_Y = (760, 220)
 A_POS = {key: (50, 60 + i * 80) for i, key in enumerate(INPUTS)}
 
@@ -215,7 +220,8 @@ class GateBuilderView(ttk.Frame):
         self.font_family = font_family
         self.canvas_font = (font_family, 11)
         self.pin_font = (font_family, 11, "bold")
-        self.symbol_font = (font_family, 9, "bold")
+        self.symbol_font = (font_family, -round(GATE_INNER_PIXELS * BUILDER_GATE_SCALE), "bold")
+        self.gate_label_font = (font_family, -round(TEXT_PIXELS * BUILDER_GATE_SCALE), "bold")
         self.pending = self.tool = self.selected = self.pressed = None
         self.photos = {}
         self._view_transform = (1., 1., 0., 0.)
@@ -485,12 +491,13 @@ class GateBuilderView(ttk.Frame):
             x, y = A_POS[s]
             c.create_text(x-17,y, text=s, anchor="e", fill=INK, font=self.pin_font)
             self._dot((x,y), HIGH if self.pending == s else "#ffffff", self.pending == s)
+        gate_labels = []
         for i, n in self.board.nodes.items():
             if i == self.selected:
                 c.create_rectangle(*_gate_bounds(n), outline="#a0b9ed", dash=(3, 3))
             if n.kind not in self.photos:
                 self.photos[n.kind] = tk.PhotoImage(master=c, data=gate_png(
-                    n.kind, 73, GATE_FILLS[n.kind], OUTLINE), format="png")
+                    n.kind, BUILDER_GATE_WIDTH, GATE_FILLS[n.kind], OUTLINE), format="png")
             # Draw the stems behind the filled image so they meet the actual gate contour.
             for p in range(n.arity):
                 x,y = self.board.input_xy((i,p))
@@ -499,16 +506,23 @@ class GateBuilderView(ttk.Frame):
             x,y = self.board.source_xy(i)
             c.create_line(n.x+9,y,x,y, fill=LOW)
             self._dot((x,y), HIGH if self.pending == i else "#ffffff", self.pending == i)
-            c.create_image(n.x, n.y, image=self.photos[n.kind])
-            tx = n.x-8 if n.kind == "NOT" else n.x
-            c.create_text(tx,n.y, text=n.kind, fill=INK, font=self.symbol_font)
-            c.create_text(n.x,n.y+31, text=GATE_NAMES[n.kind], fill=INK, font=self.canvas_font)
+            c.create_image(n.x, n.y, image=self.photos[n.kind], tags=("builder_gate_symbol",))
+            english = c.create_text(n.x,n.y, text=n.kind, fill=INK, font=self.symbol_font)
+            chinese = c.create_text(n.x,n.y, text=GATE_NAMES[n.kind], fill=INK,
+                                    font=self.gate_label_font, tags=("builder_gate_label",))
+            gate_labels.append((n, english, chinese))
         x,y = OUT_Y
         self._dot(OUT_Y, "#c2d9ff" if ("Y",0) in self.board.edges else "#ffffff", True)
         output_label = c.create_text(x+16,y, text="Y", anchor="w", fill=INK, font=self.pin_font)
         sx, sy, ox, oy = self._view_transform
         c.scale("all", 0, 0, sx, sy)
         c.move("all", ox, oy)
+        # Place the fixed-size labels relative to the fixed-size symbol image,
+        # not relative to the stretched wiring grid.
+        for node, english, chinese in gate_labels:
+            gx, gy = self._pixel(node.x, node.y)
+            c.coords(english, gx + gate_inner_offset(node.kind)*BUILDER_GATE_SCALE, gy)
+            c.coords(chinese, gx, gy + GATE_LABEL_OFFSET*BUILDER_GATE_SCALE)
         for item, (cx, cy, radius) in self._dots.items():
             px, py = self._pixel(cx, cy)
             c.coords(item, px-radius, py-radius, px+radius, py+radius)

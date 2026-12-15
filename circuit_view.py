@@ -40,8 +40,13 @@ INPUT_X = 46
 FIRST_GATE_X = 163
 TEXT_PIXELS = 13
 GATE_INNER_PIXELS = 11
+GATE_LABEL_OFFSET = 39
 ZOOM_STEP = 1.25
 INITIAL_FIT_RATIO = 0.9
+
+
+def gate_inner_offset(kind: str) -> int:
+    return -12 if kind == "NOT" else 2 if kind in {"OR", "NOR", "XOR", "XNOR"} else -2
 
 
 def _column_x(depth: int) -> int:
@@ -292,9 +297,9 @@ class CircuitView(ttk.Frame):
             tags.append("gate_inversion")
         item = self.canvas.create_image(x, y, image=self._gate_photo(kind), tags=tags)
         self._gate_symbols.append((item, kind))
-        inner_x = x - 12 if kind == "NOT" else x + 2 if kind in {"OR", "NOR", "XOR", "XNOR"} else x - 2
+        inner_x = x + gate_inner_offset(kind)
         self.canvas.create_text(inner_x, y, text=kind, fill=INK,
                                 font=(self.label_font[0], -GATE_INNER_PIXELS, "bold"),
                                 tags=("gate_inner_text",))
-        self.canvas.create_text(x, y + 39, text=GATE_NAMES[kind], fill=INK,
+        self.canvas.create_text(x, y + GATE_LABEL_OFFSET, text=GATE_NAMES[kind], fill=INK,
                                 font=self.label_font, tags=("gate_text",))
