@@ -1,0 +1,28 @@
+name: Archive PR 2 test record
+on:
+  push:
+    branches: ['archive/import-pr2-7143b36']
+    paths: ['.github/workflows/import-pr2.yml']
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  archive:
+    if: github.repository == 'CrO5-02/cs-intro-project' && github.actor == 'CrO5-02' && github.event.before == '7143b369f550ac17afc958c2c9b580fc26a1ea0e'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check both sources and import the original text
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/pulls/2" --jq .user.id)" = "360732354"
+          test "$(gh api "$repo/pulls/2/reviews/6172558299" --jq .user.id)" = "360732354"
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "7143b369f550ac17afc958c2c9b580fc26a1ea0e"
+          sha=$(gh api --method POST "$repo/git/commits" --input - --jq .sha <<'JSON'
+          {"message":"docs: 归档陈长昊在 PR #2 中的八组测试用例和评审原文\n\n原文摘自 https://github.com/CrO5-02/cs-intro-project/pull/2 的测试情况及 https://github.com/CrO5-02/cs-intro-project/pull/2#pullrequestreview-6172558299 。\n由仓库维护者通过 GitHub Actions 导入，仅收录原作者文字。","tree":"db41116756fee9e6278c4f774904c1d5b61fa7dc","parents":["7143b369f550ac17afc958c2c9b580fc26a1ea0e"],"author":{"name":"Chen-changhao","email":"360732354+Chen-changhao@users.noreply.github.com"},"committer":{"name":"github-actions[bot]","email":"41898282+github-actions[bot]@users.noreply.github.com"}}
+          JSON
+          )
+          echo "ARCHIVE_SHA=$sha"
