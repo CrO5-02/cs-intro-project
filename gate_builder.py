@@ -208,9 +208,9 @@ def _find_path(start, end, blocked):
     return None
 
 
-class GateBuilderDialog(tk.Toplevel):
+class GateBuilderView(ttk.Frame):
     def __init__(self, parent, board, apply, font_family):
-        super().__init__(parent)
+        super().__init__(parent, style="Card.TFrame")
         self.board, self.apply = board, apply
         self.font_family = font_family
         self.canvas_font = (font_family, 11)
@@ -219,13 +219,10 @@ class GateBuilderDialog(tk.Toplevel):
         self.pending = self.tool = self.selected = self.pressed = None
         self.guide = None
         self.photos = {}
-        self.title("逆向搭建 · 逻辑门画布")
-        self.transient(parent)
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
         screen_width = self.winfo_screenwidth()
         screen_height = self.winfo_screenheight()
-        self.maxsize(screen_width - 25, screen_height - 65)
 
         panel = ttk.Frame(self, padding=14, style="Card.TFrame")
         panel.grid(sticky="nsew")
@@ -285,9 +282,6 @@ class GateBuilderDialog(tk.Toplevel):
         self.show.pack(side="right")
         self.info.set("右键点击已连的输入端可断线；拖动门体可以调整位置。")
         self._refresh()
-        self.wait_visibility()
-        self.grab_set()
-        self.canvas.focus_set()
 
     def _choose(self, kind):
         self.tool, self.pending = kind, None
@@ -448,7 +442,6 @@ class GateBuilderDialog(tk.Toplevel):
             self.info.set(str(error))
         else:
             self.apply(expression)
-            self.destroy()
 
     def _dot(self, p, fill, large=False):
         x, y = p

@@ -70,7 +70,7 @@ class BoardDesktopTests(unittest.TestCase):
         import tkinter as tk
         from tkinter import font, ttk
         from app import LogicGateApp
-        from gate_builder import GateBuilderDialog
+        from gate_builder import GateBuilderView
 
         try:
             root = tk.Tk()
@@ -88,8 +88,12 @@ class BoardDesktopTests(unittest.TestCase):
         entry = next(w for w in all_widgets(root)
                      if isinstance(w, ttk.Button) and w.cget("text") == "逆向搭建")
         entry.invoke()
-        d = next(w for w in root.winfo_children() if isinstance(w, GateBuilderDialog))
+        d = next(w for w in all_widgets(root) if isinstance(w, GateBuilderView))
         root.update()
+        self.assertIs(d.winfo_toplevel(), root)
+        self.assertTrue(d.winfo_ismapped())
+        self.assertEqual(entry.cget("text"), "返回电路演示")
+        self.assertFalse(app.table.winfo_ismapped())
 
         def pointer(phase, p):
             d.canvas.event_generate(phase, x=p[0], y=p[1])
@@ -129,9 +133,20 @@ class BoardDesktopTests(unittest.TestCase):
         click(d.board.source_xy(o))
         click(d.board.input_xy(("Y", 0)))
         self.assertEqual(d.board.expression(), "(A&B)|C")
+        entry.invoke()
+        root.update()
+        self.assertTrue(app.table.winfo_ismapped())
+        self.assertEqual(app.expression.get(), "(A & !B) | C")
+        entry.invoke()
+        root.update()
+        d = next(w for w in all_widgets(root) if isinstance(w, GateBuilderView))
+        self.assertEqual(d.board.expression(), "(A&B)|C")
         d.show.invoke()
         root.update()
         self.assertEqual(app.expression.get(), "(A&B)|C")
+        self.assertEqual(entry.cget("text"), "逆向搭建")
+        self.assertTrue(app.table.winfo_ismapped())
+        self.assertFalse(any(isinstance(w, tk.Toplevel) for w in root.winfo_children()))
         self.assertEqual(len(app.table.get_children()), 8)
         for row, y in [("100", 0), ("110", 1)]:
             app.table.selection_set(row)

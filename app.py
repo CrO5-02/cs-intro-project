@@ -4,7 +4,7 @@ import sys
 import tkinter as tk
 from tkinter import font, messagebox, ttk
 
-from gate_builder import Board, GateBuilderDialog
+from gate_builder import Board, GateBuilderView
 
 from circuit_view import CircuitView, GATE_NAMES, HIGH, INK, LOW, PALE, WHITE
 from evaluator import build_truth_table, evaluate
@@ -149,6 +149,7 @@ class LogicGateApp:
         self.root = root
         self.circuit = None
         self.gate_builder = Board()
+        self._builder_view = None
         self.current_inputs = ()
         self.current_evaluation = None
         self.input_switches = []
@@ -236,9 +237,9 @@ class LogicGateApp:
             row=0, column=0, sticky="w", pady=(0, 13)
         )
 
-        ttk.Button(page, text="逆向搭建", command=self._open_gate_builder).grid(
-            row=0, column=0, sticky="e", pady=(0, 13)
-        )
+        self._page = page
+        self._builder_button = ttk.Button(page, text="逆向搭建", command=self._open_gate_builder)
+        self._builder_button.grid(row=0, column=0, sticky="e", pady=(0, 13))
 
         toolbar = ttk.Frame(page, style="Card.TFrame")
         toolbar.grid(row=1, column=0, sticky="ew", pady=(0, 12))
@@ -343,6 +344,7 @@ class LogicGateApp:
         ttk.Label(steps_panel, text="求值顺序", style="Section.TLabel").pack(anchor="w", pady=(0, self.px(8)))
         self.steps = EvaluationSteps(steps_panel, self.px, self.body_font, self.bold_font)
         self.steps.pack(fill="x")
+        self._demo_sections = (toolbar, workspace, steps_panel)
 
     def _arrange_boards(self, event):
         single_board = event.width < self.px(804)
@@ -370,9 +372,28 @@ class LogicGateApp:
             button.configure(style="Primary.TButton" if name == board else "TButton")
 
     def _open_gate_builder(self):
-        GateBuilderDialog(self.root, self.gate_builder, self._apply_built_expression, self.font_family)
+        if self._builder_view is not None:
+            return
+        self._builder_view = GateBuilderView(
+            self._page, self.gate_builder, self._apply_built_expression, self.font_family)
+        for section in self._demo_sections:
+            section.grid_remove()
+        self._builder_view.grid(row=1, column=0, rowspan=3, sticky="nsew")
+        self._builder_button.configure(text="返回电路演示", command=self._close_gate_builder)
+        self._builder_view.canvas.focus_set()
+
+    def _close_gate_builder(self):
+        if self._builder_view is None:
+            return
+        self._builder_view.destroy()
+        self._builder_view = None
+        for section in self._demo_sections:
+            section.grid()
+        self._builder_button.configure(text="逆向搭建", command=self._open_gate_builder)
+        self._builder_button.focus_set()
 
     def _apply_built_expression(self, expression):
+        self._close_gate_builder()
         self.expression.set(expression)
         self.generate()
 
