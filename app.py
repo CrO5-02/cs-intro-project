@@ -4,7 +4,7 @@ import sys
 import tkinter as tk
 from tkinter import font, messagebox, ttk
 
-from gate_builder import GateBuilder, GateBuilderDialog
+from gate_builder import Board, GateBuilderDialog
 
 from circuit_view import CircuitView, GATE_NAMES, HIGH, INK, LOW, PALE, WHITE
 from evaluator import build_truth_table, evaluate
@@ -148,7 +148,7 @@ class LogicGateApp:
     def __init__(self, root: tk.Tk):
         self.root = root
         self.circuit = None
-        self.gate_builder = GateBuilder()
+        self.gate_builder = Board()
         self.current_inputs = ()
         self.current_evaluation = None
         self.input_switches = []

@@ -1,70 +1,72 @@
 import unittest
 
 from evaluator import build_truth_table
-from expr_parser import MAX_GATES, parse_expression
-from gate_builder import GateBuilder
+from expr_parser import parse_expression
+from gate_builder import Board
 
 
-class GateBuilderTests(unittest.TestCase):
-    def outputs(self, expression):
-        return [row.output for row in build_truth_table(parse_expression(expression))]
-
-    def test_all_seven_gate_types(self):
+class BoardTests(unittest.TestCase):
+    def test_seven_gates(self):
         expected = {
             "AND": [0, 0, 0, 1], "OR": [0, 1, 1, 1], "NOT": [1, 0],
             "NAND": [1, 1, 1, 0], "NOR": [1, 0, 0, 0],
             "XOR": [0, 1, 1, 0], "XNOR": [1, 0, 0, 1],
         }
-        for kind, expected_values in expected.items():
+        for kind, values in expected.items():
             with self.subTest(kind=kind):
-                builder = GateBuilder()
-                args = ("A",) if kind == "NOT" else ("A", "B")
-                self.assertEqual(self.outputs(builder.add(kind, *args)), expected_values)
+                b = Board()
+                i = b.add(kind, 250, 100)
+                b.connect("A", (i, 0))
+                if kind != "NOT":
+                    b.connect("B", (i, 1))
+                b.connect(i, ("Y", 0))
+                self.assertEqual([r.output for r in build_truth_table(parse_expression(b.expression()))], values)
 
-    def test_composed_steps_keep_precedence(self):
-        builder = GateBuilder()
-        self.assertEqual(builder.add("OR", "A", "B"), "A|B")
-        expr = builder.add("AND", "步骤 1", "C")
-        self.assertEqual(expr, "(A|B)&C")
-        self.assertEqual(self.outputs(expr), [0, 0, 0, 1, 0, 1, 0, 1])
-        self.assertEqual(builder.expression_at(0), "A|B")
+    def test_two_stage_circuit_and_routes(self):
+        b = Board()
+        a = b.add("AND", 240, 100)
+        o = b.add("OR", 450, 210)
+        b.connect("A", (a, 0))
+        b.connect("B", (a, 1))
+        b.connect(a, (o, 0))
+        b.connect("C", (o, 1))
+        b.connect(o, ("Y", 0))
+        self.assertEqual(b.expression(), "(A&B)|C")
+        used = set()
+        for wire in b.paths.values():
+            self.assertFalse(used.intersection(wire))
+            used.update(wire)
+            for x, y in wire:
+                self.assertFalse(any(abs(x-n.x) <= 40 and n.y-30 <= y <= n.y+30
+                                     for n in b.nodes.values()))
+        for row in build_truth_table(parse_expression(b.expression())):
+            a0, b0, c0 = row.inputs
+            self.assertEqual(row.output, (a0 & b0) | c0)
 
-    def test_nested_not_and_repeated_operand(self):
-        builder = GateBuilder()
-        builder.add("XOR", "A", "B")
-        expr = builder.add("NOT", "步骤 1")
-        self.assertEqual(self.outputs(expr), [1, 0, 0, 1])
-        expr = builder.add("AND", "步骤 1", "步骤 1")
-        self.assertEqual(self.outputs(expr), [0, 1, 1, 0])
-
-    def test_bad_input_does_not_add_step(self):
-        builder = GateBuilder()
-        for args in (("NOT", "A", "B"), ("AND", "A"), ("OR", "步骤 1", "A"), ("OR", "A", "Z")):
-            with self.subTest(args=args), self.assertRaises(ValueError):
-                builder.add(*args)
-        self.assertEqual(builder.steps, [])
-
-    def test_builder_limits_match_parser(self):
-        builder = GateBuilder()
-        source = "A"
-        for idx in range(1, MAX_GATES + 1):
-            builder.add("NOT", source)
-            source = f"步骤 {idx}"
-        with self.assertRaises(ValueError):
-            builder.add("NOT", source)
-        self.assertEqual(len(builder.steps), MAX_GATES)
-
-        builder = GateBuilder()
-        builder.add("AND", "A", "B")
-        builder.add("AND", "步骤 1", "步骤 1")
-        builder.add("AND", "步骤 2", "步骤 2")
-        with self.assertRaises(ValueError):
-            builder.add("AND", "步骤 3", "步骤 3")
-        self.assertEqual(len(builder.steps), 3)
+    def test_cycle_overlap_and_missing_input(self):
+        b = Board()
+        a = b.add("NOT", 260, 120)
+        o = b.add("NOT", 470, 170)
+        b.connect(a, (o, 0))
+        with self.assertRaisesRegex(ValueError, "回路"):
+            b.connect(o, (a, 0))
+        b.connect(o, ("Y", 0))
+        with self.assertRaisesRegex(ValueError, "没有接线"):
+            b.expression()
+        with self.assertRaisesRegex(ValueError, "太近"):
+            b.move(o, 260, 120)
+        self.assertEqual(b.nodes[o].x, 470)
+        b.connect("A", (a, 0))
+        self.assertEqual(b.expression(), "!!A")
+        b.remove(a)
+        self.assertNotIn((o, 0), b.edges)
+        b.disconnect(("Y", 0))
+        with self.assertRaisesRegex(ValueError, "输出 Y"):
+            b.expression()
 
 
-class GateBuilderDesktopTests(unittest.TestCase):
-    def test_from_main_window_to_circuit_and_truth_table(self):
+class BoardDesktopTests(unittest.TestCase):
+    def test_place_drag_wire_click_wire_and_run(self):
         import tkinter as tk
         from tkinter import ttk
         from app import LogicGateApp
@@ -78,42 +80,55 @@ class GateBuilderDesktopTests(unittest.TestCase):
         app = LogicGateApp(root)
         root.update()
 
-        def widgets(parent):
-            for child in parent.winfo_children():
+        def all_widgets(w):
+            for child in w.winfo_children():
                 yield child
-                yield from widgets(child)
+                yield from all_widgets(child)
 
-        open_button = next(w for w in widgets(root)
-                           if isinstance(w, ttk.Button) and w.cget("text") == "逆向搭建")
-        open_button.invoke()
-        dialog = next(w for w in root.winfo_children() if isinstance(w, GateBuilderDialog))
-        self.assertEqual(str(dialog.show.cget("state")), "disabled")
-        dialog.add_button.invoke()
-        self.assertEqual(dialog.preview.get(), "当前选择：A&B")
-        dialog.kind.set("NOT · 非门")
-        dialog.kind.event_generate("<<ComboboxSelected>>")
-        root.update()
-        self.assertEqual(str(dialog.right.cget("state")), "disabled")
-        dialog.kind.set("OR · 或门")
-        dialog.kind.event_generate("<<ComboboxSelected>>")
-        root.update()
-        dialog.right.set("C")
-        dialog.add_button.invoke()
-        self.assertEqual(dialog.preview.get(), "当前选择：(A&B)|C")
-        dialog.show.invoke()
+        entry = next(w for w in all_widgets(root)
+                     if isinstance(w, ttk.Button) and w.cget("text") == "逆向搭建")
+        entry.invoke()
+        d = next(w for w in root.winfo_children() if isinstance(w, GateBuilderDialog))
         root.update()
 
-        self.assertEqual(app.expression.get(), "(A&B)|C")
-        self.assertEqual([g.kind for g in app.circuit.gates], ["AND", "OR"])
-        self.assertEqual(len(app.table.get_children()), 8)
-        for iid, output in (("100", 0), ("110", 1)):
-            app.table.selection_set(iid)
+        def pointer(phase, p):
+            d.canvas.event_generate(phase, x=p[0], y=p[1])
             root.update()
-            self.assertEqual(app.current_inputs, tuple(map(int, iid)))
-            self.assertEqual(app.current_evaluation.output, output)
 
-        open_button.invoke()
-        dialog = next(w for w in root.winfo_children() if isinstance(w, GateBuilderDialog))
-        dialog.undo.invoke()
-        self.assertEqual(dialog.preview.get(), "当前选择：A&B")
-        dialog.destroy()
+        def click(p):
+            pointer("<ButtonPress-1>", p)
+            pointer("<ButtonRelease-1>", p)
+
+        palette = next(w for w in all_widgets(d)
+                       if isinstance(w, tk.Label) and w.cget("text").startswith("AND"))
+        palette.event_generate("<ButtonPress-1>", x=8, y=8)
+        dropx = d.canvas.winfo_rootx() + 240 - palette.winfo_rootx()
+        dropy = d.canvas.winfo_rooty() + 100 - palette.winfo_rooty()
+        palette.event_generate("<ButtonRelease-1>", x=dropx, y=dropy)
+        root.update()
+        d._choose("OR")
+        click((450, 210))
+        a, o = d.board.nodes
+        self.assertEqual(d.board.nodes[a].kind, "AND")
+        self.assertEqual(d.board.nodes[o].kind, "OR")
+        pointer("<ButtonPress-1>", d.board.source_xy("A"))
+        pointer("<B1-Motion>", (155, 85))
+        pointer("<ButtonRelease-1>", d.board.input_xy((a, 0)))
+        click(d.board.source_xy("B"))
+        click(d.board.input_xy((a, 1)))
+        click((240, 100))
+        click((450, 210))
+        click(d.board.source_xy("C"))
+        click(d.board.input_xy((o, 1)))
+        click(d.board.source_xy(o))
+        click(d.board.input_xy(("Y", 0)))
+        self.assertEqual(d.board.expression(), "(A&B)|C")
+        d.show.invoke()
+        root.update()
+        self.assertEqual(app.expression.get(), "(A&B)|C")
+        self.assertEqual(len(app.table.get_children()), 8)
+        for row, y in [("100", 0), ("110", 1)]:
+            app.table.selection_set(row)
+            root.update()
+            self.assertEqual(app.current_inputs, tuple(map(int, row)))
+            self.assertEqual(app.current_evaluation.output, y)
