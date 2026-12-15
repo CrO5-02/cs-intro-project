@@ -1,69 +1,74 @@
 # 逻辑门电路与真值表联动演示器
 
-输入逻辑表达式即可生成门电路图和完整真值表。改变输入开关时，连线上的 0/1、各门输出、输出灯和真值表高亮行会同步更新。也可以点击表格中的一行，反向设置输入。
+输入逻辑表达式生成电路，或在「逆向搭建」里拖放逻辑门、连接引脚，再查看表达式和真值表。拨动开关可以追踪每一级信号，点击真值表中的一行也能反向设置开关。
 
-![默认电路（输入 100，黄灯亮）](images/屏幕截图%202026-12-11%20005505.png)
+**[下载 Windows x64 程序](https://github.com/CrO5-02/cs-intro-project/releases/download/windows-1f99f10/logic-gate-reverse-fixed-x64.exe)** · [发布页与校验文件](https://github.com/CrO5-02/cs-intro-project/releases/tag/windows-1f99f10) · [下载主分支源码 ZIP](https://github.com/CrO5-02/cs-intro-project/archive/refs/heads/main.zip)
 
-其他新版 Windows 实拍：[两输入电路](images/屏幕截图%202026-12-11%20005700.png) · [括号改变优先级](images/屏幕截图%202026-12-11%20005740.png) · [重复输入分支](images/屏幕截图%202026-12-11%20005813.png) · [同或门](images/屏幕截图%202026-12-11%20005848.png) · [五输入真值表](images/屏幕截图%202026-12-11%20005914.png)
+Windows 64 位用户可直接双击 `logic-gate-reverse-fixed-x64.exe`，无需安装 Python。私有仓库需要先登录有访问权限的 GitHub 账号。下载后可用 `Get-FileHash .\logic-gate-reverse-fixed-x64.exe -Algorithm SHA256` 核对 [SHA256SUMS.txt](https://github.com/CrO5-02/cs-intro-project/releases/download/windows-1f99f10/SHA256SUMS.txt)。
 
-## 运行
+![默认电路的 A 开关接通，真值表高亮 100，输出灯亮](images/current/default.png)
 
-需要 Python 3.10 或以上版本及 Tkinter，无需安装第三方包。可以用 `python -m tkinter` 检查当前 Python 能否打开 Tk 窗口。在项目目录运行以下命令。
+## 课堂演示
+
+1. 启动后，默认表达式为 `(A & !B) | C`。打开 A，真值表高亮 `100`，输出为 1。
+2. 再打开 B，输入变为 `110`，输出变为 0。点击真值表的 `111` 行，C 自动打开，输出恢复为 1。
+3. 载入「五输入电路」，对照 `11100` 和 `11101` 两行。点「输入归零」恢复全 0。
+
+窗口较窄时可用「门电路」和「真值表」页签切换视图。滚动鼠标滚轮或点「＋」「−」缩放电路，点「适应窗口」恢复。开关也支持 Tab 聚焦后按空格。
+
+[两输入电路](images/current/two-inputs.png) · [括号改变优先级](images/current/grouping.png) · [同一变量接两个引脚](images/current/fan-out.png) · [同或门](images/current/xnor.png) · [五输入真值表](images/current/five-inputs.png)
+
+## 逆向搭建
+
+点右上角「逆向搭建」，在当前窗口完成下列操作。
+
+1. 将 AND、OR 拖入画布，也可以先点门库，再点画布放置。
+2. 将 A 和 B 分别接到 AND 的两个输入端。将 AND 的输出和 C 接到 OR 的两个输入端，再把 OR 的输出接到最右侧的 Y。
+3. 点「显示表达式和真值表」，核对 `(A&B)|C` 和 8 行真值表。点「返回电路演示」可直接返回原电路，本次运行中会保留已搭建的门和线。
+
+从输出圆点拖到输入圆点，或依次点击两端，都可以连线。点击目标门体会连接第一个空输入。右击输入端可以断线。拖动门体可以调整位置，删除门会移除相连的线。出现回路或没有可用走线路径时，界面会提示原因。
+
+下图用四个门搭出 `((A&B)|C)&(D|E)`。缩小窗口时，门体、门内英文、下方中文和标注间距一起缩小。恢复窗口后，已接好的线仍然保留。
+
+![五输入四门逆向搭建画布](images/current/builder.png)
+
+### 表达式与共用信号
+
+- 变量为 A 至 E。普通表达式最多 64 个字符、8 个门。支持 `!A`、`A & B`、`A | B`、`NAND(A,B)`、`NOR(A,B)`、`XOR(A,B)` 和 `XNOR(A,B)`。优先级依次为非、与、或。括号和嵌套调用均可使用。
+- 画布最多放置 8 个门，生成时只取接到 Y 的部分。共用输出按同一个门计数。分步表达式按顺序定义 S1、S2 等信号，以 Y 结束。每步一个门，最多 64 个字符，共计最多 8 步。
+- 例如 `S1=!C; S2=S1&S1; S3=S2|S2; Y=S3&S3` 只有 4 个门和 1 个输入。C 为 0 时灯亮，C 为 1 时灯灭。普通输入框也能重新生成这组定义。提交错误表达式时，原电路仍可操作。
+
+[查看四门共用信号](images/current/shared.png) · [查看窄窗口下的标注](images/current/narrow.png)
+
+## 从源码运行
+
+使用 Python 3.10 或更高版本和 Tkinter，无需安装第三方包。解压源码后，在包含 `app.py` 的目录运行以下命令。Windows 也可双击 `启动演示器.cmd`，该脚本会调用本机的 Python。
 
 ```powershell
 python app.py
 ```
 
-Windows 用户也可双击 `启动演示器.cmd` 启动。该脚本会从项目目录调用 `python app.py`。
+Debian 或 Ubuntu 可安装 `python3-tk`，并将命令中的 `python` 换为 `python3`。用 `python -m tkinter` 可检查图形环境。
 
-在 Debian 或 Ubuntu 上，如果缺少 Tkinter，可以安装系统包 `python3-tk`。
-
-## 操作
-
-1. 输入表达式并按 Enter，或点击「生成电路」。也可从「预设」选择例题。
-2. 默认例题为 `(A & !B) | C`。先将 A 切到 1，再将 B 切到 1，观察输出由 1 变为 0。
-3. 点击真值表的 `111` 行，观察 C 切到 1，输出灯重新点亮。
-4. 载入「五输入电路」，对照真值表中 `11100` 和 `11101` 的输出。点击「输入归零」可以把当前输入全部清零。
-
-点击圆角滑钮可在 0 和 1 之间切换，也可用 Tab 聚焦后按空格。窗口较窄时，点击上方的「门电路」或「真值表」切换视图。生成电路后，整张图会自动适应画布。在图上滚动鼠标滚轮，或用右上角的「＋」「−」等比缩放整张图。放大到画布能容纳的最大尺寸后停止，点「适应窗口」恢复默认大小。
-
-表达式可使用 A 至 E，最多 64 个字符和 8 个门。支持 `!A`、`A & B`、`A | B`、`NAND(A, B)`、`NOR(A, B)`、`XOR(A, B)` 和 `XNOR(A, B)`，可加括号或嵌套门调用。优先级从高到低为 `!`、`&`、`|`。输入错误时，修改输入框中的草稿即可，当前电路可以继续操作。
-
-重复变量在不同位置以同名端点显示，并由同一个输入开关控制。
-
-### 逆向搭建：从连线生成表达式
-
-点击窗口右上角「逆向搭建」，在同一个窗口内切换到画布。点击「返回电路演示」可回到原表达式，已搭好的门和线会保留。画布随窗口大小铺开，A～E 固定在左侧，Y 固定在右侧。把逻辑门拖到画布，或先点门库再点画布放置。点击输出圆点，再点击输入圆点即可连线；也可以从输出端直接拖到输入端。如果点的是门体，会选它的第一个空输入。
-
-例：放一个 AND 和一个 OR，连 `A、B → AND`、`AND、C → OR`，最后把 OR 接到右侧 `Y`。点击「显示表达式和真值表」，主窗口显示 `(A&B)|C`，仍可拨动开关或点击表格行来联动。右击输入端可断开；拖门体可挪动，删除选中门会移除与它相连的线。
-
-支持七种门；NOT 只需一路输入。连线不能形成回路、交叉或穿过门体；走线空间不足时请拉开逻辑门。生成的表达式遵守主界面的字符数与门数限制，只使用最终连接到 Y 的部分。
-
-## 测试
+## 测试与项目结构
 
 ```powershell
-python -m unittest discover -s tests
+python -m unittest discover -s tests -v
 ```
 
-测试包含解析、真值表和桌面交互。需要图形桌面才能执行 Tkinter 交互测试。
-
-## 项目结构
+[Windows 全部 27 项测试](https://github.com/CrO5-02/cs-intro-project/actions/runs/49607132759)已通过。桌面交互用例需要图形环境，运行结果中的跳过项不计入通过数。[Windows EXE 实测](https://github.com/CrO5-02/cs-intro-project/actions/runs/49604338301)覆盖逆向搭建、真值表回填、五输入 32 种组合、共用信号及拖动窗口缩放。
 
 | 文件 | 职责 |
 | --- | --- |
-| `expr_parser.py` | 解析表达式，生成按依赖排序的门电路。 |
-| `evaluator.py` | 计算各级信号和真值表。 |
-| `circuit_view.py` | 绘制门、连线、信号和输出灯。 |
-| `gate_art.py` | 按显示尺寸绘制带抗锯齿的门符号和输出灯。 |
-| `app.py` | 管理预设、输入开关、真值表与求值步骤。 |
-| `tests/` | 验证逻辑模块和窗口联动。 |
+| `app.py` | 程序入口、预设、开关、真值表和视图切换 |
+| `gate_builder.py` | 拖放、连线、走线检查、缩放和表达式生成 |
+| `expr_parser.py` | 解析普通表达式和按顺序定义的信号 |
+| `evaluator.py` | 计算信号并枚举真值表 |
+| `circuit_view.py` | 绘制电路、分支、信号和输出灯 |
+| `gate_art.py` | 按显示尺寸绘制抗锯齿门符号和输出灯 |
+| `tests/` | 逻辑、搭建、窗口缩放及桌面交互测试 |
 
-[项目需求与设计及团队分工](Project_Requirements_and_Design.md)
-
-
-## Windows x64 下载
-
-[Windows x64 EXE 发布页（预发布）](https://github.com/CrO5-02/cs-intro-project/releases/tag/windows-c522b32)。在 Assets 中下载 `logic-gate-demo-windows-x64.exe`。如果不使用 EXE，按上面的源码方式启动。
+[项目需求与设计](Project_Requirements_and_Design.md) · [选题与分工](选题介绍与六人分工.md) · [走线专项验收](电路走线专项验收.md)
 
 ## 小组成员与分工
 
