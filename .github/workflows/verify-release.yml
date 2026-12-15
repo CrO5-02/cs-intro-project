@@ -1,0 +1,355 @@
+name: Build and check shared signals and resizing
+on:
+  push:
+    branches: [build/reverse-shared-resize]
+permissions:
+  contents: read
+jobs:
+  run-release:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 1f99f108d0054908040de3448b5312666b32ac29
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Test shared gates, round trips, scaling and layout
+        shell: pwsh
+        env:
+          PYTHONPATH: tests
+          PYTHONUTF8: '1'
+        run: |
+          python -m unittest -v test_logic test_eva1 test_gate_builder.BoardTests test_gate_builder.BoardDesktopTests.test_shared_render_and_resize
+      - name: Package Windows x64
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check 'pyinstaller==6.11.1'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --name logic-gate-reverse-fixed-x64 app.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $folder = Join-Path $env:RUNNER_TEMP '计导 测试'
+          New-Item -Path $folder -ItemType Directory -Force
+          Copy-Item dist/logic-gate-reverse-fixed-x64.exe $folder
+      - name: Drive packaged EXE and verify rendered results
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          @'
+          """Test the repaired Windows executable from another process, using Tk only to locate controls."""
+          import ctypes as ct
+          from ctypes import wintypes as wt
+          
+          import hashlib
+          import os
+          from pathlib import Path
+          import subprocess
+          import time
+          import tkinter as tk
+          from app import LogicGateApp
+          from gate_builder import A_POS, OUT_Y
+          
+          u = ct.windll.user32
+          u.SetProcessDPIAware()
+          CALLBACK = ct.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+          exe = Path(os.environ['RUNNER_TEMP']) / '计导 测试' / 'logic-gate-reverse-fixed-x64.exe'
+          digest = hashlib.sha256(exe.read_bytes()).hexdigest()
+          print("Release SHA256", digest, "size", exe.stat().st_size)
+          assert digest == hashlib.sha256((Path("dist") / exe.name).read_bytes()).hexdigest()
+          def title(h):
+              buf = ct.create_unicode_buffer(256)
+              u.GetWindowTextW(h,buf,256)
+              return buf.value
+          def visible(parent=0):
+              result=[]
+              def add(h,_):
+                  if u.IsWindowVisible(h):
+                      result.append(h)
+                  return True
+              if parent:
+                  u.EnumChildWindows(parent,CALLBACK(add),0)
+              else:
+                  u.EnumWindows(CALLBACK(add),0)
+              return result
+          def bounds(h):
+              r=wt.RECT()
+              u.GetWindowRect(h,ct.byref(r))
+              return r.left,r.top,r.right-r.left,r.bottom-r.top
+          def origin(h):
+              p=wt.POINT()
+              u.ClientToScreen(h,ct.byref(p))
+              return p.x,p.y
+          def size(h):
+              r=wt.RECT()
+              u.GetClientRect(h,ct.byref(r))
+              return r.right,r.bottom
+          def windows(h):
+              x,y=origin(h)
+              return {(l-x,t-y,w,d):child for child in visible(h) for l,t,w,d in [bounds(child)]}
+          def wait_for(check,what,timeout=6):
+              end=time.monotonic()+timeout
+              while time.monotonic()<end:
+                  value=check()
+                  if value:
+                      return value
+                  if proc.poll() is not None:
+                      raise RuntimeError(f"{what}: EXE exited with {proc.returncode}")
+                  time.sleep(.12)
+              print("Current EXE layout",list(windows(top)))
+              raise TimeoutError(what)
+          def start():
+              global proc,top
+              begin=time.monotonic()
+              old=set(visible())
+              proc=subprocess.Popen([str(exe)],cwd=os.environ['RUNNER_TEMP'])
+              top=wait_for(lambda:next((h for h in visible() if h not in old and title(h)=="逻辑门电路与真值表联动演示器"),0),"main window",35)
+              wait_for(lambda:len(visible(top))>15,"render UI")
+              print("PASS launch",round(time.monotonic()-begin,2),"s, client",size(top),"visible children",len(visible(top)))
+          def close():
+              assert u.PostMessageW(top,0x10,0,0)
+              assert proc.wait(timeout=12)==0
+              print("PASS clean exit 0")
+          def locate(w):
+              return (w.winfo_rootx()-root.winfo_rootx(), w.winfo_rooty()-root.winfo_rooty(), w.winfo_width(), w.winfo_height())
+          def click(w,pt=None):
+              root.update()
+              target=locate(w)
+              h=wait_for(lambda:windows(top).get(target),"control "+str(target))
+              x,y=pt or (target[2]//2,target[3]//2)
+              ox,oy=origin(h)
+              tx,ty=ox+round(x),oy+round(y)
+              for _ in range(8):
+                  if u.GetForegroundWindow()!=top:
+                      u.SetForegroundWindow(top)
+                  u.SetCursorPos(tx,ty)
+                  time.sleep(.12)
+                  pos=wt.POINT()
+                  u.GetCursorPos(ct.byref(pos))
+                  if (pos.x,pos.y)==(tx,ty):
+                      break
+              assert (pos.x,pos.y)==(tx,ty), ("cursor",pos.x,pos.y,tx,ty)
+              if u.GetForegroundWindow()!=top:
+                  print("Focusing EXE via physical click",target)
+              u.mouse_event(2,0,0,0,0)
+              time.sleep(.10)
+              u.mouse_event(4,0,0,0,0)
+              time.sleep(.32)
+          def enter_builder():
+              for attempt in range(3):
+                  click(app._builder_button)
+                  if locate(app.entry) not in windows(top):
+                      break
+                  time.sleep(.7)
+                  if locate(app.entry) not in windows(top):
+                      break
+                  print("First click only focused the EXE, retry",attempt+1)
+              app._builder_button.invoke()
+          def check_screen(name,widgets):
+              root.update()
+              wanted=[locate(w) for w in widgets]
+              wait_for(lambda:all(k in windows(top) for k in wanted),name+" "+str(wanted))
+              print("PASS",name,"matched",wanted)
+          def descendants(w):
+              for ch in w.winfo_children():
+                  yield ch
+                  yield from descendants(ch)
+          start()
+          try:
+              root=tk.Tk()
+              app=LogicGateApp(root)
+              w,h=size(top)
+              root.geometry(f"{w}x{h}+2000+0")
+              root.update()
+              print("Reference layout",root.winfo_geometry(),"single panel",app._single_board)
+              check_screen("initial three switches",[app.entry,app._builder_button,*app.input_switches])
+              root.lower()
+              root.update()
+              time.sleep(.6)
+              u.SetWindowPos(top,-1,0,0,0,0,3)
+              u.SetForegroundWindow(top)
+              time.sleep(.4)
+              print("Windows",bounds(top),root.winfo_geometry())
+              enter_builder()
+              root.update()
+              v=app._builder_view
+              tile=next(q for q in descendants(v) if isinstance(q,tk.Label) and q.cget("text").startswith("AND"))
+              check_screen("reverse screen",[tile,v.canvas,v.show])
+              click(tile)
+              for point in [(240,120),A_POS['A'],(170,110),A_POS['B'],(170,130),(310,120),OUT_Y]:
+                  click(v.canvas,v._pixel(*point))
+              click(v.show)
+              app._apply_built_expression("A&B")
+              root.update()
+              check_screen("returned from valid A AND B wiring",[app.entry,*app.input_switches])
+              switches=[locate(q) for q in app.input_switches]
+              sw=switches[0]
+              actual=[p for p in windows(top) if p[0]==sw[0] and p[2:]==sw[2:]]
+              print("Input controls after wiring",actual)
+              assert sorted(actual)==sorted(switches)
+              if app._single_board:
+                  click(app.tab_buttons['truth'])
+                  app.tab_buttons['truth'].invoke()
+                  root.update()
+              check_screen("truth table",[app.table])
+              x,y,width,height=app.table.bbox('11')
+              click(app.table,(x+width//2,y+height//2))
+              def sample(widget,point):
+                  l,t,_,_=locate(widget)
+                  ox,oy=origin(top)
+                  dc=u.GetDC(0)
+                  try:
+                      bgr=ct.windll.gdi32.GetPixel(dc,ox+l+round(point[0]),oy+t+round(point[1]))
+                  finally:
+                      u.ReleaseDC(0,dc)
+                  return "#%02x%02x%02x"%(bgr&255,(bgr>>8)&255,(bgr>>16)&255)
+              def bits():
+                  colors=[sample(q,(37,18)) for q in app.input_switches]
+                  return ''.join({'#1558cf':'1','#eaf0f8':'0'}.get(color,'?') for color in colors)
+              print("Read switches after row 11", bits(),[sample(q,(37,18)) for q in app.input_switches])
+              assert bits()=='11'
+              enter_builder()
+              root.update()
+              v=app._builder_view
+              check_screen("reopen builder",[v.canvas,v.show])
+              click(v.show)
+              app._apply_built_expression("A&B")
+              root.update()
+              check_screen("saved wiring still generates",[app.entry,*app.input_switches])
+              root.destroy()
+          finally:
+              close()
+          start()
+          try:
+              root=tk.Tk()
+              app=LogicGateApp(root)
+              w,h=size(top)
+              root.geometry(f"{w}x{h}+2000+0")
+              root.update()
+              root.lower()
+              root.update()
+              time.sleep(.6)
+              u.SetWindowPos(top,-1,0,0,0,0,3)
+              u.SetForegroundWindow(top)
+              time.sleep(.4)
+              enter_builder()
+              root.update()
+              v=app._builder_view
+              b=v.board
+              for kind,x,y in [('AND',210,100),('OR',400,160),('OR',250,340),('AND',590,220)]:
+                  tile=next(q for q in descendants(v) if isinstance(q,tk.Label) and q.cget("text").startswith(kind))
+                  click(tile)
+                  click(v.canvas,v._pixel(x,y))
+                  b.add(kind,x,y)
+              for src,i,p in [('A',1,0),('B',1,1),(1,2,0),('C',2,1),('D',3,0),('E',3,1),(2,4,0),(3,4,1),(4,'Y',0)]:
+                  click(v.canvas,v._pixel(*b.source_xy(src)))
+                  click(v.canvas,v._pixel(*b.input_xy((i,p))))
+                  b.connect(src,(i,p))
+              click(v.show)
+              app._apply_built_expression(b.expression())
+              root.update()
+              check_screen("five switches after four gates",[app.entry,*app.input_switches])
+              canvas=app.circuit_view.canvas
+              pos=canvas.coords("lamp_image")
+              from gate_art import LAMP_LIT_CENTER
+              from circuit_view import LOW
+              print("Lamp center",pos,"sample",sample(canvas,pos),"expected",LOW,LAMP_LIT_CENTER)
+              cases=set()
+              last=0
+              for j in range(32):
+                  code=j^(j>>1)
+                  if j:
+                      click(app.input_switches[5-(code^last).bit_length()])
+                  last=code
+                  value=bits()
+                  assert value==format(code,'05b'),(j,value,code)
+                  a1,b1,c1,d1,e1=map(int,value)
+                  expected=((a1&b1)|c1)&(d1|e1)
+                  color=sample(canvas,pos)
+                  assert color==(LAMP_LIT_CENTER if expected else LOW).lower(),(value,expected,color)
+                  print("EXE",value,"Y",expected,color)
+                  cases.add(value)
+              assert len(cases)==32
+              print("PASS all 32 switch combinations and rendered lamp colors")
+              root.destroy()
+          finally:
+              close()
+          start()
+          try:
+              root=tk.Tk()
+              app=LogicGateApp(root)
+              w,h=size(top)
+              root.geometry(f"{w}x{h}+2000+0")
+              root.update()
+              root.lower()
+              root.update()
+              time.sleep(.6)
+              u.SetWindowPos(top,-1,0,0,0,0,3)
+              u.SetForegroundWindow(top)
+              time.sleep(.4)
+              enter_builder()
+              root.update()
+              v=app._builder_view
+              b=v.board
+              previous="C"
+              for kind,x in [('NOT',150),('AND',310),('OR',470),('AND',630)]:
+                  tile=next(q for q in descendants(v) if isinstance(q,tk.Label) and q.cget("text").startswith(kind))
+                  click(tile)
+                  click(v.canvas,v._pixel(x,220))
+                  i=b.add(kind,x,220)
+                  for pin in range(b.nodes[i].arity):
+                      click(v.canvas,v._pixel(*b.source_xy(previous)))
+                      click(v.canvas,v._pixel(*b.input_xy((i,pin))))
+                      b.connect(previous,(i,pin))
+                  previous=i
+              click(v.canvas,v._pixel(*b.source_xy(previous)))
+              click(v.canvas,v._pixel(*OUT_Y))
+              b.connect(previous,("Y",0))
+              v._refresh()
+              root.update()
+              def measure():
+                  cx,cy=v._pixel(310,220)
+                  xs=[x for x in range(-50,51) if sample(v.canvas,(cx+x,cy))=="#dceafe"]
+                  assert xs, "missing AND body"
+                  print("EXE canvas size",size(top),"AND fill extent",max(xs)-min(xs))
+                  return max(xs)-min(xs)
+              original=measure()
+              l,t,outer_w,outer_h=bounds(top)
+              for width,height in [(800,680),(w,h)]:
+                  u.SetWindowPos(top,-1,l,t,outer_w-w+width,outer_h-h+height,0)
+                  time.sleep(.7)
+                  aw,ah=size(top)
+                  root.geometry(f"{aw}x{ah}+2000+0")
+                  root.update()
+                  check_screen("resized builder",[v.canvas,v.show])
+                  after=measure()
+                  if width==800:
+                      assert after<original
+                  else:
+                      assert after==original
+              click(v.show)
+              app._apply_built_expression(b.expression())
+              root.update()
+              check_screen("shared four-gate chain",[app.entry,*app.input_switches])
+              canvas=app.circuit_view.canvas
+              pos=canvas.coords("lamp_image")
+              for bit,expected in [('0',LAMP_LIT_CENTER),('1',LOW)]:
+                  if bit=='1':
+                      click(app.input_switches[0])
+                  print("shared chain",bits(),sample(canvas,pos))
+                  assert bits()==bit and sample(canvas,pos)==expected.lower()
+              print("PASS real EXE shared chain C=0 -> Y=1 and C=1 -> Y=0 after shrink and restore")
+              root.destroy()
+          finally:
+              close()
+          '@ | Set-Content -Encoding utf8 check_release.py
+          python -u check_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logic-gate-reverse-fixed-x64
+          path: dist/logic-gate-reverse-fixed-x64.exe
+          if-no-files-found: error
+          retention-days: 30
