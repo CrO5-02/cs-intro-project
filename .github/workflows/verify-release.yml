@@ -33,7 +33,7 @@ jobs:
           """Test the existing Windows release from another process, using Tk only to locate controls."""
           import ctypes as ct
           from ctypes import wintypes as wt
-          from collections import Counter
+          
           import hashlib
           import os
           from pathlib import Path
@@ -89,6 +89,7 @@ jobs:
                   if proc.poll() is not None:
                       raise RuntimeError(f"{what}: EXE exited with {proc.returncode}")
                   time.sleep(.12)
+              print("Current EXE layout",list(windows(top)))
               raise TimeoutError(what)
           def start():
               global proc,top
@@ -110,7 +111,19 @@ jobs:
               h=wait_for(lambda:windows(top).get(target),"control "+str(target))
               x,y=pt or (target[2]//2,target[3]//2)
               lp=round(y)*65536+round(x)
-              for msg,state in [(0x200,0),(0x201,1),(0x202,0)]:
+              ox,oy=origin(h)
+              result=u.SetCursorPos(ox+round(x),oy+round(y))
+              time.sleep(.08)
+              pos=wt.POINT()
+              u.GetCursorPos(ct.byref(pos))
+              print("click",target,"cursor",result,(pos.x,pos.y),"expected", (ox+round(x),oy+round(y)), "top",u.GetForegroundWindow()==top)
+              if (pos.x,pos.y)==(ox+round(x),oy+round(y)) and u.GetForegroundWindow()==top:
+                  u.mouse_event(2,0,0,0,0)
+                  time.sleep(.09)
+                  u.mouse_event(4,0,0,0,0)
+                  time.sleep(.35)
+                  return
+              for msg,state in [(0x200,0),(0x201,1),(0x200,1),(0x202,0)]:
                   assert u.PostMessageW(h,msg,state,lp)
                   time.sleep(.055)
               time.sleep(.18)
@@ -128,11 +141,22 @@ jobs:
               root=tk.Tk()
               app=LogicGateApp(root)
               w,h=size(top)
-              root.geometry(f"{w}x{h}+0+0")
+              root.geometry(f"{w}x{h}+2000+0")
               root.update()
               print("Reference layout",root.winfo_geometry(),"single panel",app._single_board)
               check_screen("initial three switches",[app.entry,app._builder_button,*app.input_switches])
+              root.lower()
+              u.SetWindowPos(top,-1,0,0,0,0,3)
+              u.SetForegroundWindow(top)
+              time.sleep(.4)
+              print("Windows",bounds(top),root.winfo_geometry())
               click(app._builder_button)
+              if locate(app.entry) in windows(top):
+                  print("Retry using keyboard activation")
+                  btn=windows(top)[locate(app._builder_button)]
+                  for msg,key in [(0x100,32),(0x101,32)]:
+                      u.PostMessageW(btn,msg,key,1)
+                      time.sleep(.3)
               app._builder_button.invoke()
               root.update()
               v=app._builder_view
