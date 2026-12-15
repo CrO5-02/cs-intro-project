@@ -96,7 +96,8 @@ class BoardDesktopTests(unittest.TestCase):
         self.assertFalse(app.table.winfo_ismapped())
 
         def pointer(phase, p):
-            d.canvas.event_generate(phase, x=p[0], y=p[1])
+            x, y = d._pixel(*p)
+            d.canvas.event_generate(phase, x=round(x), y=round(y))
             root.update()
 
         def click(p):
@@ -106,8 +107,9 @@ class BoardDesktopTests(unittest.TestCase):
         palette = next(w for w in all_widgets(d)
                        if isinstance(w, tk.Label) and w.cget("text").startswith("AND"))
         palette.event_generate("<ButtonPress-1>", x=8, y=8)
-        dropx = d.canvas.winfo_rootx() + 240 - palette.winfo_rootx()
-        dropy = d.canvas.winfo_rooty() + 100 - palette.winfo_rooty()
+        px, py = d._pixel(240, 100)
+        dropx = d.canvas.winfo_rootx() + round(px) - palette.winfo_rootx()
+        dropy = d.canvas.winfo_rooty() + round(py) - palette.winfo_rooty()
         palette.event_generate("<ButtonRelease-1>", x=dropx, y=dropy)
         root.update()
         d._choose("OR")
@@ -132,6 +134,21 @@ class BoardDesktopTests(unittest.TestCase):
         click(d.board.input_xy((o, 1)))
         click(d.board.source_xy(o))
         click(d.board.input_xy(("Y", 0)))
+        self.assertEqual(d.board.expression(), "(A&B)|C")
+        from gate_builder import A_POS, OUT_Y
+        for geometry in ("780x675", "1420x760"):
+            root.geometry(geometry)
+            root.update()
+            self.assertAlmostEqual(d.canvas.winfo_width() - d._pixel(*OUT_Y)[0], 37)
+            self.assertAlmostEqual(d._pixel(*A_POS["A"])[0], 54)
+            self.assertLess(d._pixel(*A_POS["E"])[1], d.canvas.winfo_height() - 5)
+            self.assertEqual(d.board.expression(), "(A&B)|C")
+        x, y = d._pixel(*OUT_Y)
+        d.canvas.event_generate("<Button-3>", x=round(x), y=round(y))
+        root.update()
+        self.assertNotIn(("Y", 0), d.board.edges)
+        click(d.board.source_xy(o))
+        click(OUT_Y)
         self.assertEqual(d.board.expression(), "(A&B)|C")
         entry.invoke()
         root.update()

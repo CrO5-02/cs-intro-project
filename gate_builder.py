@@ -217,8 +217,9 @@ class GateBuilderView(ttk.Frame):
         self.pin_font = (font_family, 11, "bold")
         self.symbol_font = (font_family, 9, "bold")
         self.pending = self.tool = self.selected = self.pressed = None
-        self.guide = None
         self.photos = {}
+        self._view_transform = (1., 1., 0., 0.)
+        self._dots = {}
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
         screen_width = self.winfo_screenwidth()
@@ -251,13 +252,8 @@ class GateBuilderView(ttk.Frame):
         self.canvas = tk.Canvas(surface, width=min(W, screen_width - 100),
                                 height=min(H, max(255, screen_height - 275)),
                                 bg="#f7faff", highlightthickness=1,
-                                highlightbackground="#cbd9eb", scrollregion=(0, 0, W, H))
+                                highlightbackground="#cbd9eb")
         self.canvas.grid(row=0, column=0, sticky="nsew")
-        sx = ttk.Scrollbar(surface, orient="horizontal", command=self.canvas.xview)
-        sy = ttk.Scrollbar(surface, orient="vertical", command=self.canvas.yview)
-        self.canvas.configure(xscrollcommand=sx.set, yscrollcommand=sy.set)
-        sx.grid(row=1, column=0, sticky="ew")
-        sy.grid(row=0, column=1, sticky="ns")
 
         self.canvas.bind("<ButtonPress-1>", self._press)
         self.canvas.bind("<B1-Motion>", self._motion)
@@ -282,6 +278,15 @@ class GateBuilderView(ttk.Frame):
         self.show.pack(side="right")
         self.info.set("右键点击已连的输入端可断线；拖动门体可以调整位置。")
         self._refresh()
+        self.canvas.bind("<Configure>", lambda _event: self._refresh())
+
+    def _pixel(self, x, y):
+        sx, sy, ox, oy = self._view_transform
+        return sx*x + ox, sy*y + oy
+
+    def _world(self, x, y):
+        sx, sy, ox, oy = self._view_transform
+        return (x-ox)/sx, (y-oy)/sy
 
     def _choose(self, kind):
         self.tool, self.pending = kind, None
@@ -293,13 +298,13 @@ class GateBuilderView(ttk.Frame):
         y = event.y_root - self.canvas.winfo_rooty()
         if not (0 <= x < self.canvas.winfo_width() and 0 <= y < self.canvas.winfo_height()):
             return None
-        return self.canvas.canvasx(x), self.canvas.canvasy(y)
+        return self._world(x, y)
 
     def _palette_drag(self, event):
         pt = self._screen_coords(event)
         if pt and self.tool:
             self.canvas.delete("guide")
-            self.canvas.create_text(*pt, text=GATE_NAMES[self.tool], fill=HIGH,
+            self.canvas.create_text(*self._pixel(*pt), text=GATE_NAMES[self.tool], fill=HIGH,
                                     font=self.pin_font, tags="guide")
 
     def _palette_drop(self, event):
@@ -321,36 +326,38 @@ class GateBuilderView(ttk.Frame):
 
     def _port(self, x, y):
         inputs = [(i, p) for i, n in self.board.nodes.items() for p in range(n.arity)] + [("Y", 0)]
-        candidates = [(math.hypot(x-px, y-py), "in", dest) for dest in inputs
+        sx, sy, _, _ = self._view_transform
+        candidates = [(math.hypot((x-px)*sx, (y-py)*sy), "in", dest) for dest in inputs
                       for px, py in [self.board.input_xy(dest)]]
-        candidates += [(math.hypot(x-px, y-py), "out", s) for s in (*INPUTS, *self.board.nodes)
+        candidates += [(math.hypot((x-px)*sx, (y-py)*sy), "out", s) for s in (*INPUTS, *self.board.nodes)
                        for px, py in [self.board.source_xy(s)]]
         distance, direction, item = min(candidates, key=lambda entry: entry[0])
-        return (direction, item) if distance <= 11 else None
+        return (direction, item) if distance <= 9 else None
 
     def _body(self, x, y):
         for i, n in self.board.nodes.items():
-            x1, y1, x2, y2 = _gate_bounds(n)
-            if x1 <= x <= x2 and y1 <= y <= y2:
+            sx, sy, _, _ = self._view_transform
+            if abs(x-n.x)*sx <= 41 and -30 <= (y-n.y)*sy <= 37:
                 return i
         return None
 
     def _press(self, event):
         self.canvas.focus_set()
-        x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
+        x, y = self._world(event.x, event.y)
         self.pressed = x, y, self._port(x, y), self._body(x, y)
 
     def _motion(self, event):
         if not self.pressed or self.tool:
             return
-        x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
+        x, y = self._world(event.x, event.y)
         x0, y0, port, body = self.pressed
         self.canvas.delete("guide")
         if port and port[0] == "out":
-            start = self.board.source_xy(port[1])
-            self.canvas.create_line(*start, x, y, fill=HIGH, dash=(4, 3), width=2, tags="guide")
+            start = self._pixel(*self.board.source_xy(port[1]))
+            self.canvas.create_line(*start, event.x, event.y, fill=HIGH, dash=(4, 3), width=2, tags="guide")
         elif body is not None and not self.pending:
-            self.canvas.create_rectangle(x-40,y-32,x+40,y+38, outline=HIGH, dash=(4, 3), tags="guide")
+            self.canvas.create_rectangle(event.x-40,event.y-30,event.x+40,event.y+38,
+                                         outline=HIGH, dash=(4, 3), tags="guide")
 
     def _release(self, event):
         self.canvas.delete("guide")
@@ -358,10 +365,11 @@ class GateBuilderView(ttk.Frame):
             return
         x0, y0, start, body = self.pressed
         self.pressed = None
-        x, y = self.canvas.canvasx(event.x), self.canvas.canvasy(event.y)
+        x, y = self._world(event.x, event.y)
         end = self._port(x, y)
         target = self._body(x, y)
-        dragged = math.hypot(x-x0, y-y0) > 8
+        px0, py0 = self._pixel(x0, y0)
+        dragged = math.hypot(event.x-px0, event.y-py0) > 8
         if self.tool:
             self._place(x, y)
         elif start and start[0] == "out":
@@ -417,7 +425,7 @@ class GateBuilderView(ttk.Frame):
         self._refresh()
 
     def _right_click(self, event):
-        port = self._port(self.canvas.canvasx(event.x), self.canvas.canvasy(event.y))
+        port = self._port(*self._world(event.x, event.y))
         if port and port[0] == "in":
             self.board.disconnect(port[1])
             self.info.set("已断开该输入端。")
@@ -446,16 +454,29 @@ class GateBuilderView(ttk.Frame):
     def _dot(self, p, fill, large=False):
         x, y = p
         r = 6 if large else 4.5
-        self.canvas.create_oval(x-r,y-r,x+r,y+r, fill=fill, outline=HIGH, width=1)
+        item = self.canvas.create_oval(x-r,y-r,x+r,y+r, fill=fill, outline=HIGH, width=1)
+        self._dots[item] = (x, y, r)
 
     def _refresh(self):
         c = self.canvas
         c.delete("all")
+        self._dots.clear()
+        width, height = c.winfo_width(), c.winfo_height()
+        if width <= 1:
+            width = int(c.cget("width"))
+        if height <= 1:
+            height = int(c.cget("height"))
+        # Fit grid coordinates to the viewport. Routes stay orthogonal while their
+        # endpoints sit near the two edges on any supported window size.
+        sx = max(0.1, (width - 91) / (OUT_Y[0] - A_POS["A"][0]))
+        sy = max(0.1, (height - 7) / H)
+        self._view_transform = (sx, sy, 54 - sx*A_POS["A"][0], 3)
         for x in range(20, W, 20):
             for y in range(20, H, 20):
                 c.create_rectangle(x,y,x+1,y+1, outline="", fill="#dce7f4")
         c.create_text(25, 20, text="输入", anchor="w", fill=LOW, font=self.canvas_font)
-        c.create_text(765, 20, text="输出", anchor="center", fill=LOW, font=self.canvas_font)
+        output_heading = c.create_text(765, 20, text="输出", anchor="center",
+                                       fill=LOW, font=self.canvas_font)
         for dest, trail in self.board.paths.items():
             src = self.board.edges[dest]
             c.create_line(*(z for p in trail for z in p), fill=HIGH if src == self.pending else LOW,
@@ -473,10 +494,10 @@ class GateBuilderView(ttk.Frame):
             # Draw the stems behind the filled image so they meet the actual gate contour.
             for p in range(n.arity):
                 x,y = self.board.input_xy((i,p))
-                c.create_line(x,y,n.x-17,y, fill=LOW)
+                c.create_line(x,y,n.x-9,y, fill=LOW)
                 self._dot((x,y), "#c2d9ff" if (i,p) in self.board.edges else "#ffffff")
             x,y = self.board.source_xy(i)
-            c.create_line(n.x+19,y,x,y, fill=LOW)
+            c.create_line(n.x+9,y,x,y, fill=LOW)
             self._dot((x,y), HIGH if self.pending == i else "#ffffff", self.pending == i)
             c.create_image(n.x, n.y, image=self.photos[n.kind])
             tx = n.x-8 if n.kind == "NOT" else n.x
@@ -484,7 +505,16 @@ class GateBuilderView(ttk.Frame):
             c.create_text(n.x,n.y+31, text=GATE_NAMES[n.kind], fill=INK, font=self.canvas_font)
         x,y = OUT_Y
         self._dot(OUT_Y, "#c2d9ff" if ("Y",0) in self.board.edges else "#ffffff", True)
-        c.create_text(x+16,y, text="Y", anchor="w", fill=INK, font=self.pin_font)
+        output_label = c.create_text(x+16,y, text="Y", anchor="w", fill=INK, font=self.pin_font)
+        sx, sy, ox, oy = self._view_transform
+        c.scale("all", 0, 0, sx, sy)
+        c.move("all", ox, oy)
+        for item, (cx, cy, radius) in self._dots.items():
+            px, py = self._pixel(cx, cy)
+            c.coords(item, px-radius, py-radius, px+radius, py+radius)
+        px, py = self._pixel(*OUT_Y)
+        c.coords(output_label, px+16, py)
+        c.coords(output_heading, px, self._pixel(x, 20)[1])
         self.delete_button.configure(state="normal" if self.selected in self.board.nodes else "disabled")
         try:
             value = self.board.expression()
