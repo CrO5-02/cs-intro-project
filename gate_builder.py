@@ -17,8 +17,7 @@ from gate_art import GATE_IMAGE_WIDTH, gate_png
 
 INPUTS = tuple(sorted(VARIABLES))
 W, H, GRID = 800, 440, 10
-BUILDER_GATE_WIDTH = 73
-BUILDER_GATE_SCALE = BUILDER_GATE_WIDTH / GATE_IMAGE_WIDTH
+GATE_PORT_OFFSET = 70
 OUT_Y = (760, 220)
 A_POS = {key: (50, 60 + i * 80) for i, key in enumerate(INPUTS)}
 
@@ -35,7 +34,7 @@ class Node:
 
 
 def _gate_bounds(n):
-    return (n.x - 40, n.y - 32, n.x + 40, n.y + 38)
+    return (n.x - 60, n.y - 43, n.x + 60, n.y + 53)
 
 
 class Board:
@@ -48,20 +47,20 @@ class Board:
         if source in A_POS:
             return A_POS[source]
         node = self.nodes[source]
-        return node.x + 50, node.y
+        return node.x + GATE_PORT_OFFSET, node.y
 
     def input_xy(self, dest):
         node_id, pin = dest
         if node_id == "Y":
             return OUT_Y
         n = self.nodes[node_id]
-        return n.x - 50, n.y + (0 if n.arity == 1 else (-10, 10)[pin])
+        return n.x - GATE_PORT_OFFSET, n.y + (0 if n.arity == 1 else (-10, 10)[pin])
 
     def _snap(self, kind, x, y, ignore=None):
-        node = Node(kind, min(670, max(130, round(x / GRID) * GRID)),
-                    min(390, max(50, round(y / GRID) * GRID)))
+        node = Node(kind, min(650, max(140, round(x / GRID) * GRID)),
+                    min(380, max(60, round(y / GRID) * GRID)))
         for i, n in self.nodes.items():
-            if i != ignore and abs(n.x - node.x) < 110 and abs(n.y - node.y) < 80:
+            if i != ignore and abs(n.x - node.x) < 150 and abs(n.y - node.y) < 100:
                 raise ValueError("两个逻辑门太近，请留出连线空间。")
         return node
 
@@ -214,14 +213,16 @@ def _find_path(start, end, blocked):
 
 
 class GateBuilderView(ttk.Frame):
-    def __init__(self, parent, board, apply, font_family):
+    def __init__(self, parent, board, apply, font_family, gate_scale):
         super().__init__(parent, style="Card.TFrame")
         self.board, self.apply = board, apply
         self.font_family = font_family
+        self.gate_scale = gate_scale
+        self.gate_width = max(1, round(GATE_IMAGE_WIDTH * gate_scale))
         self.canvas_font = (font_family, 11)
         self.pin_font = (font_family, 11, "bold")
-        self.symbol_font = (font_family, -round(GATE_INNER_PIXELS * BUILDER_GATE_SCALE), "bold")
-        self.gate_label_font = (font_family, -round(TEXT_PIXELS * BUILDER_GATE_SCALE), "bold")
+        self.symbol_font = (font_family, -max(1, round(GATE_INNER_PIXELS * self.gate_scale)), "bold")
+        self.gate_label_font = (font_family, -max(1, round(TEXT_PIXELS * self.gate_scale)), "bold")
         self.pending = self.tool = self.selected = self.pressed = None
         self.photos = {}
         self._view_transform = (1., 1., 0., 0.)
@@ -343,7 +344,9 @@ class GateBuilderView(ttk.Frame):
     def _body(self, x, y):
         for i, n in self.board.nodes.items():
             sx, sy, _, _ = self._view_transform
-            if abs(x-n.x)*sx <= 41 and -30 <= (y-n.y)*sy <= 37:
+            if abs(x-n.x)*sx <= self.gate_width*.5 + 5 and (
+                -self.gate_width*.3 - 3 <= (y-n.y)*sy <= GATE_LABEL_OFFSET*self.gate_scale + 7
+            ):
                 return i
         return None
 
@@ -497,7 +500,7 @@ class GateBuilderView(ttk.Frame):
                 c.create_rectangle(*_gate_bounds(n), outline="#a0b9ed", dash=(3, 3))
             if n.kind not in self.photos:
                 self.photos[n.kind] = tk.PhotoImage(master=c, data=gate_png(
-                    n.kind, BUILDER_GATE_WIDTH, GATE_FILLS[n.kind], OUTLINE), format="png")
+                    n.kind, self.gate_width, GATE_FILLS[n.kind], OUTLINE), format="png")
             # Draw the stems behind the filled image so they meet the actual gate contour.
             for p in range(n.arity):
                 x,y = self.board.input_xy((i,p))
@@ -521,8 +524,8 @@ class GateBuilderView(ttk.Frame):
         # not relative to the stretched wiring grid.
         for node, english, chinese in gate_labels:
             gx, gy = self._pixel(node.x, node.y)
-            c.coords(english, gx + gate_inner_offset(node.kind)*BUILDER_GATE_SCALE, gy)
-            c.coords(chinese, gx, gy + GATE_LABEL_OFFSET*BUILDER_GATE_SCALE)
+            c.coords(english, gx + gate_inner_offset(node.kind)*self.gate_scale, gy)
+            c.coords(chinese, gx, gy + GATE_LABEL_OFFSET*self.gate_scale)
         for item, (cx, cy, radius) in self._dots.items():
             px, py = self._pixel(cx, cy)
             c.coords(item, px-radius, py-radius, px+radius, py+radius)

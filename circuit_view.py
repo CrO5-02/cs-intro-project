@@ -76,6 +76,11 @@ class CircuitView(ttk.Frame):
         for event in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
             self.canvas.bind(event, self._wheel)
 
+    @property
+    def opening_gate_scale(self):
+        """The renderer's normal fit scale, before optional manual zoom."""
+        return self._opening_scale
+
     def fit(self, _event=None):
         width, height = self.canvas.winfo_width(), self.canvas.winfo_height()
         if self._bounds is None or min(width, height) <= 1:

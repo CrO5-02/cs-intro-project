@@ -79,6 +79,8 @@ class BoardDesktopTests(unittest.TestCase):
         self.addCleanup(root.destroy)
         app = LogicGateApp(root)
         root.update()
+        expected_gate_scale = app.circuit_view.opening_gate_scale
+        expected_gate_width = next(iter(app.circuit_view._gate_images.values())).width()
 
         def all_widgets(w):
             for child in w.winfo_children():
@@ -136,7 +138,9 @@ class BoardDesktopTests(unittest.TestCase):
         click(d.board.input_xy(("Y", 0)))
         self.assertEqual(d.board.expression(), "(A&B)|C")
         from circuit_view import GATE_LABEL_OFFSET
-        from gate_builder import A_POS, BUILDER_GATE_SCALE, OUT_Y
+        from gate_builder import A_POS, OUT_Y
+        self.assertEqual(d.gate_scale, expected_gate_scale)
+        self.assertTrue(all(photo.width() == expected_gate_width for photo in d.photos.values()))
         for geometry in ("780x675", "1420x760"):
             root.geometry(geometry)
             root.update()
@@ -151,7 +155,7 @@ class BoardDesktopTests(unittest.TestCase):
                 sx, sy = d.canvas.coords(symbol)
                 lx, ly = d.canvas.coords(label)
                 self.assertAlmostEqual(lx, sx)
-                self.assertAlmostEqual(ly - sy, GATE_LABEL_OFFSET * BUILDER_GATE_SCALE)
+                self.assertAlmostEqual(ly - sy, GATE_LABEL_OFFSET * expected_gate_scale)
             self.assertEqual(d.board.expression(), "(A&B)|C")
         x, y = d._pixel(*OUT_Y)
         d.canvas.event_generate("<Button-3>", x=round(x), y=round(y))

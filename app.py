@@ -375,7 +375,8 @@ class LogicGateApp:
         if self._builder_view is not None:
             return
         self._builder_view = GateBuilderView(
-            self._page, self.gate_builder, self._apply_built_expression, self.font_family)
+            self._page, self.gate_builder, self._apply_built_expression,
+            self.font_family, self.circuit_view.opening_gate_scale)
         for section in self._demo_sections:
             section.grid_remove()
         self._builder_view.grid(row=1, column=0, rowspan=3, sticky="nsew")
