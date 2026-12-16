@@ -2,6 +2,8 @@
 
 输入逻辑表达式生成电路，或在「逆向搭建」里拖放逻辑门、连接引脚，再查看表达式和真值表。拨动开关可以追踪每一级信号，点击真值表中的一行也能反向设置开关。
 
+**[项目演示视频](docs/logic-gate-demo.mp4)**（普通话解说，1080p，约 1 分 28 秒） · [下载 MP4](https://github.com/CrO5-02/cs-intro-project/raw/refs/heads/main/docs/logic-gate-demo.mp4)
+
 **[下载 Windows x64 程序](https://github.com/CrO5-02/cs-intro-project/releases/download/windows-1f99f10/logic-gate-reverse-fixed-x64.exe)** · [发布页与校验文件](https://github.com/CrO5-02/cs-intro-project/releases/tag/windows-1f99f10) · [下载主分支源码 ZIP](https://github.com/CrO5-02/cs-intro-project/archive/refs/heads/main.zip)
 
 Windows 64 位用户可直接双击 `logic-gate-reverse-fixed-x64.exe`，无需安装 Python。私有仓库需要先登录有访问权限的 GitHub 账号。下载后可用 `Get-FileHash .\logic-gate-reverse-fixed-x64.exe -Algorithm SHA256` 核对 [SHA256SUMS.txt](https://github.com/CrO5-02/cs-intro-project/releases/download/windows-1f99f10/SHA256SUMS.txt)。
