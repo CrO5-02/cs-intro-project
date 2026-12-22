@@ -2,13 +2,13 @@
 
 > **小组信息**：13 班 09 组（计算机与专业基础研讨小组作业）  
 > **GitHub 仓库地址**：https://github.com/CrO5-02/cs-intro-project  
-> **交付版本**：主分支源码 `1f99f10`（含 Windows x64 可执行程序，见 `1.项目源代码及资源文件/exe/`）
+> **交付版本**：主分支源码 `1f99f10`（Windows x64 可执行程序见 [GitHub Releases](https://github.com/CrO5-02/cs-intro-project/releases/tag/windows-1f99f10)）
 
 ## 项目简介
 
 输入逻辑表达式生成电路，或在「逆向搭建」里拖放逻辑门、连接引脚，再查看表达式和真值表。拨动开关可以追踪每一级信号，点击真值表中的一行也能反向设置开关。
 
-**项目演示视频**：完整演示视频见提交包 `5.项目演示视频/` 目录 · [GitHub 仓库预览版](https://github.com/CrO5-02/cs-intro-project/raw/refs/heads/main/docs/logic-gate-demo.mp4)
+**项目演示视频**：[仓库中的完整演示视频](docs/logic-gate-demo.mp4) · [GitHub 在线预览版](https://github.com/CrO5-02/cs-intro-project/raw/refs/heads/main/docs/logic-gate-demo.mp4)
 
 **[下载 Windows x64 程序](https://github.com/CrO5-02/cs-intro-project/releases/download/windows-1f99f10/logic-gate-reverse-fixed-x64.exe)** · [发布页与校验文件](https://github.com/CrO5-02/cs-intro-project/releases/tag/windows-1f99f10) · [下载主分支源码 ZIP](https://github.com/CrO5-02/cs-intro-project/archive/refs/heads/main.zip)
 
