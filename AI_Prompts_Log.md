@@ -49,7 +49,7 @@
 ### 3. AI 输出摘要（反馈节选）
 > **AI 反馈**：“明明画布上只有 4 个逻辑门，却提示超过 8 个逻辑门。”
 
-- AI 执行 Windows 自动化测试（[Actions 记录 #49602095582](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FCrO5-02%2Fcs-intro-project%2Factions%2Fruns%2F49602095582)）后报告：
+- AI 执行 Windows 自动化测试（[Actions 记录 #49602095582](https://github.com/CrO5-02/cs-intro-project/actions/runs/49602095582)）后报告：
   1. **通过项**：EXE 可正常启动，五输入电路 `((A&B)|C)&(D|E)` 的全部 32 种输入组合输出与真值表完全一致；
   2. **问题 1（逻辑缺陷）**：当同一个逻辑门的输出同时连接到多个下游输入端（共用信号）时，生成表达式按树形展开重复计数，导致实际仅 4 个门的电路触发“超过 8 个逻辑门”错误；
   3. **问题 2（界面缺陷）**：当用户拖动缩小窗口时，逆向搭建画布中门体下方中文标注会被裁切。
@@ -77,11 +77,11 @@
 - **同步缩放机制改造**：修改 `gate_builder.py` 的重绘逻辑，每次窗口尺寸变化时根据初始逻辑尺寸按统一缩放比例重新计算门图、英文标签、中文标签及偏移量，避免累积误差。
 
 ### 4. 人工修改与验证情况
-- **代码审查与提交**：组长核对改动后合并发布核心修复提交 [1f99f10](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FCrO5-02%2Fcs-intro-project%2Fcommit%2F1f99f108d0054908040de3448b5312666b32ac29)（`fix: count each shared gate once and resize builder symbols and labels together`）。
-- **人工把关要点（测试纠偏）**：AI 首次编写的自动化脚本通过系统命令调整窗口尺寸，实测窗口客户区宽度并未真正变化；人工排查发现该局限后，改为模拟拖动窗口边框并读取实际客户区宽度（对应提交 [d8067e1](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FCrO5-02%2Fcs-intro-project%2Fcommit%2Fd8067e1)），确保窄窗口缩放验证真实有效。
+- **代码审查与提交**：组长核对改动后合并发布核心修复提交 [`1f99f10`](https://github.com/CrO5-02/cs-intro-project/commit/1f99f108d0054908040de3448b5312666b32ac29)（`fix: count each shared gate once and resize builder symbols and labels together`）。
+- **人工把关要点（测试纠偏）**：AI 首次编写的自动化脚本通过系统命令调整窗口尺寸，实测窗口客户区宽度并未真正变化；人工排查发现该局限后，改为模拟拖动窗口边框并读取实际客户区宽度（对应提交 [`d8067e1`](https://github.com/CrO5-02/cs-intro-project/commit/d8067e1)），确保窄窗口缩放验证真实有效。
 - **最终回归验证**：
-  - [Windows EXE 实测 #49604338301](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FCrO5-02%2Fcs-intro-project%2Factions%2Fruns%2F49604338301)：四门共用信号电路正常生成真值表（C=0 输出 1，C=1 输出 0），窄窗口下门体与中文标注完整显示；
-  - [Windows 全量测试 #49607132759](https://www.google.com/search?q=https%3A%2F%2Fgithub.com%2FCrO5-02%2Fcs-intro-project%2Factions%2Fruns%2F49607132759)：全部 **27 项测试通过（0 跳过）**。
+  - [Windows EXE 实测 #49604338301](https://github.com/CrO5-02/cs-intro-project/actions/runs/49604338301)：四门共用信号电路正常生成真值表（C=0 输出 1，C=1 输出 0），窄窗口下门体与中文标注完整显示；
+  - [Windows 全量测试 #49607132759](https://github.com/CrO5-02/cs-intro-project/actions/runs/49607132759)：全部 **27 项测试通过（0 跳过）**。
 
 ---
 
@@ -92,5 +92,5 @@
 
 ---
 
-关联文档：[项目验收记录](https://www.google.com/search?q=docs%2F%E9%AA%8C%E6%94%B6%E8%AE%B0%E5%BD%95.md)
+关联文档：[项目验收记录](docs/验收记录.md)
 
