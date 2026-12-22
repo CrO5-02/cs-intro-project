@@ -14,7 +14,7 @@
 
 Windows 64 位用户可直接双击 `logic-gate-reverse-fixed-x64.exe`，无需安装 Python。下载后可用 `Get-FileHash .\\logic-gate-reverse-fixed-x64.exe -Algorithm SHA256` 核对 [SHA256SUMS.txt](https://github.com/CrO5-02/cs-intro-project/releases/download/windows-1f99f10/SHA256SUMS.txt)。
 
-![默认电路的 A 开关接通，真值表高亮 100，输出灯亮](../1.项目源代码及资源文件/项目运行截图/01_默认三门电路与真值表联动.png)
+![默认电路的 A 开关接通，真值表高亮 100，输出灯亮](images/current/default.png)
 
 ## 主要功能与课堂演示
 
@@ -32,7 +32,7 @@ Windows 64 位用户可直接双击 `logic-gate-reverse-fixed-x64.exe`，无需�
 
 窗口较窄时可用「门电路」和「真值表」页签切换视图。滚动鼠标滚轮或点「＋」「−」缩放电路，点「适应窗口」恢复。开关也支持 Tab 聚焦后按空格。
 
-[两输入电路](../1.项目源代码及资源文件/项目运行截图/02_两输入电路示例.png) · [括号改变优先级](../1.项目源代码及资源文件/项目运行截图/03_括号改变运算优先级.png) · [同一变量接两个引脚](../1.项目源代码及资源文件/项目运行截图/04_同一变量接两个引脚.png) · [同或门](../1.项目源代码及资源文件/项目运行截图/05_同或门电路演示.png) · [五输入真值表](../1.项目源代码及资源文件/项目运行截图/07_五输入32行真值表联动.png)
+[两输入电路](images/current/two-inputs.png) · [括号改变优先级](images/current/grouping.png) · [同一变量接两个引脚](images/current/fan-out.png) · [同或门](images/current/xnor.png) · [五输入真值表](images/current/five-inputs.png)
 
 ## 逆向搭建
 
@@ -46,7 +46,7 @@ Windows 64 位用户可直接双击 `logic-gate-reverse-fixed-x64.exe`，无需�
 
 下图用四个门搭出 `((A&B)|C)&(D|E)`。缩小窗口时，门体、门内英文、下方中文和标注间距一起缩小。恢复窗口后，已接好的线仍然保留。
 
-![五输入四门逆向搭建画布](../1.项目源代码及资源文件/项目运行截图/11_逆向搭建五输入四门画布.png)
+![五输入四门逆向搭建画布](images/current/builder.png)
 
 ### 表达式与共用信号
 
@@ -54,7 +54,7 @@ Windows 64 位用户可直接双击 `logic-gate-reverse-fixed-x64.exe`，无需�
 - 画布最多放置 8 个门，生成时只取接到 Y 的部分。共用输出按同一个门计数。分步表达式按顺序定义 S1、S2 等信号，以 Y 结束。每步一个门，最多 64 个字符，共计最多 8 步。
 - 例如 `S1=!C; S2=S1&S1; S3=S2|S2; Y=S3&S3` 只有 4 个门和 1 个输入。C 为 0 时灯亮，C 为 1 时灯灭。普通输入框也能重新生成这组定义。提交错误表达式时，原电路仍可操作。
 
-[查看四门共用信号](../1.项目源代码及资源文件/项目运行截图/12_四门共用信号分步表达式.png) · [查看窄窗口下的标注](../1.项目源代码及资源文件/项目运行截图/13_逆向搭建窄窗口同步缩放.png)
+[查看四门共用信号](images/current/shared.png) · [查看窄窗口下的标注](images/current/narrow.png)
 
 ## 运行环境与启动方法
 
@@ -84,22 +84,22 @@ python -m unittest discover -s tests -v
 | `gate_art.py` | 按显示尺寸绘制抗锯齿门符号和输出灯 |
 | `tests/` | 逻辑、搭建、窗口缩放及桌面交互测试 |
 
-[项目需求与设计](02_项目需求与设计文档.md) · [选题与分工](03_选题介绍与六人分工.md) · [走线专项验收](04_项目验收与测试记录/成员4_李沅朴_电路走线专项验收/电路走线专项验收.md)
+[项目需求与设计](Project_Requirements_and_Design.md) · [选题与分工](选题介绍与六人分工.md) · [走线专项验收](电路走线专项验收.md)
 
 ## 小组成员与分工
 
 | 成员 | 负责内容 | 贡献记录 |
 | --- | --- | --- |
 | 程千城（组长） | 项目统筹、Git 管理与模块合并、PR #2 核心代码实现与逆向搭建发布 | [集成与发布](https://github.com/CrO5-02/cs-intro-project/commit/1f99f108d0054908040de3448b5312666b32ac29) |
-| 陈长昊 | 负责表达式解析边界验证，编写并验证 8 组解析用例（4 组合法输入和 4 组非法输入），完成 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 合并评审并归档 | [8 组用例归档提交](https://github.com/CrO5-02/cs-intro-project/commit/9339365e0a22c2682c2199f3b6c73a3a9f9a0af3) · [原始用例](04_项目验收与测试记录/成员2_陈长昊_表达式解析用例验收/原始解析用例.txt) · [复测结果](04_项目验收与测试记录/成员2_陈长昊_表达式解析用例验收/解析用例复测结果.md) |
-| 唐晨曦 | 逻辑求值与真值表 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/76ad330eefb17f3dd760803dadf8a7fe388a4e12) · [手算与验证](04_项目验收与测试记录/成员3_唐晨曦_真值表与中间信号验收/真值表与中间信号验收说明.md) |
-| 李沅朴 | 电路绘制、走线优化 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/9f81d330a742affbd1f10ececaafb0bd4a446a61) · [走线验收](04_项目验收与测试记录/成员4_李沅朴_电路走线专项验收/电路走线专项验收.md) |
+| 陈长昊 | 负责表达式解析边界验证，编写并验证 8 组解析用例（4 组合法输入和 4 组非法输入），完成 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 合并评审并归档 | [8 组用例归档提交](https://github.com/CrO5-02/cs-intro-project/commit/9339365e0a22c2682c2199f3b6c73a3a9f9a0af3) · [原始用例](docs/member2-original.txt) · [复测结果](docs/member2-parser.md) |
+| 唐晨曦 | 逻辑求值与真值表 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/76ad330eefb17f3dd760803dadf8a7fe388a4e12) · [手算与验证](docs/member3/README.md) |
+| 李沅朴 | 电路绘制、走线优化 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/9f81d330a742affbd1f10ececaafb0bd4a446a61) · [走线验收](电路走线专项验收.md) |
 | 张容川 | 修改与门、或门的单元测试，用解析器生成电路并核对输出。负责验收与交付文档 | [修改测试用例](https://github.com/CrO5-02/cs-intro-project/commit/1b865afbbb4f36386c24f2bd77579c7f7618dace) · [PR #3](https://github.com/CrO5-02/cs-intro-project/pull/3) · [PR #6](https://github.com/CrO5-02/cs-intro-project/pull/6) |
-| 庞子轩 | 主窗口与交互 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/69b34cbc3c77a7173a744eff64c099ad39844a1f) · [12 月 4 日交互验收](04_项目验收与测试记录/成员6_庞子轩_主窗口与交互验收/主窗口交互验收记录.md) |
+| 庞子轩 | 主窗口与交互 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/69b34cbc3c77a7173a744eff64c099ad39844a1f) · [12 月 4 日交互验收](docs/成员6-验收记录.md) |
 
 成员验收材料保留当时的版本、截图与测试结果。当前版本的运行方法和下载链接见本页顶部。
 
-[项目验收记录](04_项目验收与测试记录/00_项目总验收记录.md) · [AI 协作记录](../4.AI使用日志/AI使用日志.md)
+[项目验收记录](docs/验收记录.md) · [AI 协作记录](AI_Prompts_Log.md)
 
 ## 许可
 
