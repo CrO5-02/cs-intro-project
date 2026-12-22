@@ -32,7 +32,7 @@ Windows 64 位用户可直接双击 `logic-gate-reverse-fixed-x64.exe`，无需�
 
 窗口较窄时可用「门电路」和「真值表」页签切换视图。滚动鼠标滚轮或点「＋」「−」缩放电路，点「适应窗口」恢复。开关也支持 Tab 聚焦后按空格。
 
-[两输入电路](images/current/two-inputs.png) · [括号改变优先级](images/current/grouping.png) · [同一变量接两个引脚](images/current/fan-out.png) · [同或门](images/current/xnor.png) · [五输入真值表](images/current/five-inputs.png)
+[两输入电路](images/current/two-inputs.png) · [括号改变优先级](images/current/grouping.png) · [同一变量接两个引脚](images/current/fan-out.png) · [同或门](images/current/xnor.png) · [五输入真值表](images/current/five-inputs.png) · [或非与异或嵌套](images/current/nested-xor-nor.png) · [非法表达式报错](images/current/invalid-expression.png) · [表达式写法弹窗](images/current/syntax-help.png) · [主界面窄窗口页签](images/current/main-narrow-tabs.png)
 
 ## 逆向搭建
 
@@ -90,12 +90,12 @@ python -m unittest discover -s tests -v
 
 | 成员 | 负责内容 | 贡献记录 |
 | --- | --- | --- |
-| 程千城（组长） | 项目统筹、Git 管理与模块合并、PR #2 核心代码实现与逆向搭建发布 | [集成与发布](https://github.com/CrO5-02/cs-intro-project/commit/1f99f108d0054908040de3448b5312666b32ac29) |
-| 陈长昊 | 负责表达式解析边界验证，编写并验证 8 组解析用例（4 组合法输入和 4 组非法输入），完成 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 合并评审并归档 | [8 组用例归档提交](https://github.com/CrO5-02/cs-intro-project/commit/9339365e0a22c2682c2199f3b6c73a3a9f9a0af3) · [原始用例](docs/member2-original.txt) · [复测结果](docs/member2-parser.md) |
-| 唐晨曦 | 逻辑求值与真值表 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/76ad330eefb17f3dd760803dadf8a7fe388a4e12) · [手算与验证](docs/member3/README.md) |
-| 李沅朴 | 电路绘制、走线优化 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/9f81d330a742affbd1f10ececaafb0bd4a446a61) · [走线验收](电路走线专项验收.md) |
-| 张容川 | 修改与门、或门的单元测试，用解析器生成电路并核对输出。负责验收与交付文档 | [修改测试用例](https://github.com/CrO5-02/cs-intro-project/commit/1b865afbbb4f36386c24f2bd77579c7f7618dace) · [PR #3](https://github.com/CrO5-02/cs-intro-project/pull/3) · [PR #6](https://github.com/CrO5-02/cs-intro-project/pull/6) |
-| 庞子轩 | 主窗口与交互 | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/69b34cbc3c77a7173a744eff64c099ad39844a1f) · [12 月 4 日交互验收](docs/成员6-验收记录.md) |
+| 程千城（组长） | 项目统筹、PR #2 核心代码提交（`b04f857`）、PR 审查与冲突处理、逆向搭建画布与同步缩放修复（`1f99f10`）、Windows 发布与视频集成（`e5e8b52`） | [核心代码 b04f857](https://github.com/CrO5-02/cs-intro-project/commit/b04f857) · [冲突合并 01159ec](https://github.com/CrO5-02/cs-intro-project/commit/01159ec) · [逆向与缩放修复 1f99f10](https://github.com/CrO5-02/cs-intro-project/commit/1f99f108d0054908040de3448b5312666b32ac29) · [PR #1](https://github.com/CrO5-02/cs-intro-project/pull/1) / [PR #5](https://github.com/CrO5-02/cs-intro-project/pull/5) · [Windows 发布](https://github.com/CrO5-02/cs-intro-project/releases/tag/windows-1f99f10) · [全部提交记录](https://github.com/CrO5-02/cs-intro-project/commits/main?author=CrO5-02) |
+| 陈长昊 | 负责表达式解析 8 组边界用例（4 合法 + 4 非法）测试与 [PR #2](https://github.com/CrO5-02/cs-intro-project/pull/2) 合并评审，归档提交 `9339365` | [8 组用例归档提交](https://github.com/CrO5-02/cs-intro-project/commit/9339365e0a22c2682c2199f3b6c73a3a9f9a0af3) · [原始用例](docs/member2-original.txt) · [复测结果](docs/member2-parser.md) |
+| 唐晨曦 | 负责逻辑求值与真值表验证，补充 32 行五输入完整手算验证表与同或门说明修正（`76ad330`、`68c8e6c`、`d13c244`） | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/76ad330eefb17f3dd760803dadf8a7fe388a4e12) · [手算与验证](docs/member3/README.md) |
+| 李沅朴 | 负责电路绘制与无交叉走线优化，完成 15 个命名用例及 500 条随机表达式相交检查与专项验收（`9f81d33`） | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/9f81d330a742affbd1f10ececaafb0bd4a446a61) · [走线验收](电路走线专项验收.md) |
+| 张容川 | 编写与重构与门/或门单元测试（`98dd8a1`、`1b865af`），执行 Windows 下 T01–T17 验收、截取运行图并维护交付文档（`aedfd30`、`8370cdd`） | [修改测试用例](https://github.com/CrO5-02/cs-intro-project/commit/1b865afbbb4f36386c24f2bd77579c7f7618dace) · [PR #3](https://github.com/CrO5-02/cs-intro-project/pull/3) · [PR #6](https://github.com/CrO5-02/cs-intro-project/pull/6) |
+| 庞子轩 | 负责主窗口与交互流程，完成 12 月 4 日交互验收审计与打包脚本记录（`69b34cb`） | [原始提交](https://github.com/CrO5-02/cs-intro-project/commit/69b34cbc3c77a7173a744eff64c099ad39844a1f) · [12 月 4 日交互验收](docs/成员6-验收记录.md) |
 
 成员验收材料保留当时的版本、截图与测试结果。当前版本的运行方法和下载链接见本页顶部。
 
